@@ -310,7 +310,7 @@ export function okxTickerFeed(options: TickerFeedOptions = {}): TickerFeed {
       return runStream(
         {
           // Tickers are on the public endpoint; candles use the business one.
-          url: 'wss://ws.okx.com:8443/ws/v5/public',
+          url: 'wss://ws.okx.com/ws/v5/public',
           heartbeat: { intervalMs: 25_000, message: 'ping' },
           subscribe: (ws) => ws.send(JSON.stringify({ op: 'subscribe', args: list.map((instId) => ({ channel: 'tickers', instId })) })),
           parse: parseOkxTickers,

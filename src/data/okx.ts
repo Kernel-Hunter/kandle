@@ -115,7 +115,7 @@ export class OkxSource implements DataSource {
     this.wsFactory = options.webSocketFactory ?? defaultWebSocketFactory;
     this.restBase = options.restBase ?? 'https://www.okx.com';
     // Candle channels live on the "business" endpoint.
-    this.wsUrl = options.wsUrl ?? 'wss://ws.okx.com:8443/ws/v5/business';
+    this.wsUrl = options.wsUrl ?? 'wss://ws.okx.com/ws/v5/business';
     this.limiter = new RateLimiter({ now: options.now });
   }
 
