@@ -5,6 +5,7 @@ import { getIndicatorDef, registerCustomIndicators } from './chart/indicators';
 import { DRAWING_TOOLS, registerCustomOverlays } from './chart/overlays';
 import { CHART_TYPE_LABELS, nextChartType, parseChartStyleChange, type ChartStyle } from './chart/chartStyle';
 import { applyChartType, applyPriceScale, registerChartTypes } from './chart/chartStyleRender';
+import { enableVerticalPan, type VerticalPan } from './chart/verticalPan';
 import { SOURCES, cachedSymbols, getSource, loadSymbols } from './data/sources';
 import { SeriesFeeds } from './data/feeds';
 import { CSV_SOURCE_ID, csvStore } from './data/csv';
@@ -75,6 +76,7 @@ export class App {
   private readonly store: LayoutStore;
   private layout: Layout;
   private chart!: Chart;
+  private vpan: VerticalPan | null = null;
   private meta: SymbolMeta | null = null;
   private indicators: ActiveIndicator[] = [];
   private selectedDrawing: string | null = null;
@@ -179,6 +181,7 @@ export class App {
     this.chart.setOffsetRightDistance(60);
     applyChartType(this.chart, this.chartStyle().type);
     applyPriceScale(this.chart, this.chartStyle().scale);
+    this.vpan = enableVerticalPan(this.chart, this.el.chart);
 
     this.meta = await this.lookupMeta(this.layout.source, this.layout.symbol);
     this.chart.setSymbol(this.symbolInfo());
@@ -402,6 +405,7 @@ export class App {
     this.lastPrice = null;
     this.el.price.textContent = '';
     this.persistLayout();
+    this.vpan?.reset();
     this.chart.setSymbol(this.symbolInfo());
     this.restoreDrawings();
     this.updateHeader();
@@ -418,6 +422,7 @@ export class App {
     this.cancelTool();
     this.layout = { ...this.layout, timeframe: id };
     this.persistLayout();
+    this.vpan?.reset();
     this.chart.setPeriod(tf.period);
     this.updateHeader();
   }
@@ -470,7 +475,11 @@ export class App {
       onDrawEnd: (e: OverlayEvent<unknown>) => {
         void this.finishDrawing(e.overlay);
       },
-      onPressedMoveEnd: () => this.saveDrawings(),
+      onPressedMoveStart: () => this.vpan?.setOverlayBusy(true),
+      onPressedMoveEnd: () => {
+        this.vpan?.setOverlayBusy(false);
+        this.saveDrawings();
+      },
       onRemoved: (e: OverlayEvent<unknown>) => {
         if (this.selectedDrawing === e.overlay.id) this.selectedDrawing = null;
         if (this.pendingDrawing === e.overlay.id) {
