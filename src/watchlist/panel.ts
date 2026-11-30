@@ -4,7 +4,8 @@ import { h, ICONS, isTypingTarget } from '../ui/dom';
 import { topModal } from '../ui/modal';
 import type { WatchlistController } from './controller';
 import { direction, formatChange, formatPercent, formatPrice } from './format';
-import { itemKey, MAX_ITEMS, type WatchItem } from './store';
+import { MAX_NOTE_LENGTH, type NotesStore } from './notes';
+import { itemKey, MAX_ITEMS, sameItem, type WatchItem } from './store';
 import './watchlist.css';
 
 export const LIST_ICON =
@@ -19,6 +20,8 @@ const NARROW = '(max-width: 900px)';
 
 export interface WatchlistPanelOptions {
   controller: WatchlistController;
+  /** Per symbol notes shown under the list. */
+  notes: NotesStore;
   /** Source and symbol of the focused chart pane. */
   current: () => WatchItem;
   /** Loads a row into the focused pane. */
@@ -51,6 +54,38 @@ export function createWatchlistPanel(options: WatchlistPanelOptions) {
   const list = h('ol', { class: 'wl-list', 'aria-label': 'Watchlist symbols' });
   const empty = h('p', { class: 'wl-empty muted' }, 'No symbols yet. Use + to add the chart\'s symbol or the search button to find one.');
   const notes = h('div', { class: 'wl-notes muted' });
+
+  // A note for the symbol of the focused chart. It saves as you type.
+  const noteTitle = h('span', { class: 'wl-note-symbol' });
+  const noteArea = h('textarea', {
+    id: 'wl-note',
+    class: 'wl-note-area',
+    rows: 4,
+    maxLength: MAX_NOTE_LENGTH,
+    placeholder: 'Write a note for this symbol. It stays in this browser.',
+    spellcheck: true,
+  });
+  const noteBox = h('div', { class: 'wl-note' }, h('label', { class: 'wl-note-head', for: 'wl-note' }, h('span', {}, 'Notes'), noteTitle), noteArea);
+  let noteItem: WatchItem | null = null;
+  let noteTimer: ReturnType<typeof setTimeout> | null = null;
+  const saveNote = () => {
+    if (noteTimer) clearTimeout(noteTimer);
+    noteTimer = null;
+    if (noteItem && !options.notes.set(noteItem, noteArea.value)) options.toast('Could not save the note. Browser storage may be full or blocked.', 'error');
+  };
+  noteArea.addEventListener('input', () => {
+    if (noteTimer) clearTimeout(noteTimer);
+    noteTimer = setTimeout(saveNote, 400);
+  });
+  noteArea.addEventListener('blur', saveNote);
+  const showNote = () => {
+    const item = options.current();
+    if (noteItem && sameItem(noteItem, item)) return;
+    saveNote();
+    noteItem = { source: item.source, symbol: item.symbol };
+    noteTitle.textContent = item.symbol;
+    noteArea.value = options.notes.get(noteItem);
+  };
   const addCurrent = h('button', {
     class: 'icon-btn tiny',
     title: 'Add the focused chart\'s symbol',
@@ -77,6 +112,7 @@ export function createWatchlistPanel(options: WatchlistPanelOptions) {
     h('div', { class: 'wl-cols muted' }, h('span', {}, 'Symbol'), h('span', {}, 'Last'), h('span', { title: 'See the notes below the list' }, 'Change')),
     list,
     empty,
+    noteBox,
     notes,
   );
   const button = h(
@@ -253,6 +289,7 @@ export function createWatchlistPanel(options: WatchlistPanelOptions) {
     drawbarButton.classList.toggle('active', controller.open);
     if (controller.items().map(itemKey).join('|') !== listKey) renderList();
     renderQuotes();
+    showNote();
   };
 
   // Showing, hiding and list changes paint at once; quote updates are batched.

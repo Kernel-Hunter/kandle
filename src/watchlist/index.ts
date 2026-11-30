@@ -8,6 +8,7 @@ import type { PaneHandle } from '../layout/pane';
 import type { KeyValueStorage } from '../store/layout';
 import { createSymbolSearch } from '../ui/symbolSearch';
 import { WatchlistController } from './controller';
+import { NotesStore } from './notes';
 import { createWatchlistPanel } from './panel';
 
 export interface WatchlistDeps {
@@ -47,6 +48,7 @@ export function createWatchlist(deps: WatchlistDeps) {
   });
   const panel = createWatchlistPanel({
     controller,
+    notes: new NotesStore(deps.storage),
     current: () => {
       const info = deps.focusedPane().info();
       return { source: info.source, symbol: info.symbol };
