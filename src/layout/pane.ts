@@ -1,6 +1,7 @@
 import { dispose, init, type Chart, type DeepPartial, type Styles } from 'klinecharts';
 import { DEFAULT_CHART_STYLE, type ChartStyle } from '../chart/chartStyle';
 import { applyChartType, applyPriceScale } from '../chart/chartStyleRender';
+import { enableVerticalPan, type VerticalPan } from '../chart/verticalPan';
 import { INDICATORS, getIndicatorDef } from '../chart/indicators';
 import { createDataLoader } from '../chart/loader';
 import { cachedSymbols, getSource } from '../data/sources';
@@ -65,6 +66,7 @@ export class SecondaryPane implements PaneHandle {
   private meta: SymbolMeta | null = null;
   private active: ActiveIndicator[] = [];
   private disposed = false;
+  private vpan: VerticalPan | null = null;
   private readonly keyCover: KeyCover = createKeyCover();
   private readonly offRelease: () => void;
 
@@ -162,6 +164,7 @@ export class SecondaryPane implements PaneHandle {
     this.chartRef = chart;
     this.applyTheme(this.deps.theme());
     applyPriceScale(chart, this.chartStyle().scale);
+    this.vpan = enableVerticalPan(chart, this.chartEl);
     chart.setOffsetRightDistance(40);
     this.meta = await this.lookupMeta(this.config.source, this.config.symbol);
     if (this.disposed) return;
@@ -177,6 +180,7 @@ export class SecondaryPane implements PaneHandle {
     this.disposed = true;
     this.offRelease();
     this.keyCover.dispose();
+    this.vpan?.dispose();
     if (this.chartRef) dispose(this.chartEl);
     this.chartRef = null;
     this.el.remove();
@@ -227,6 +231,7 @@ export class SecondaryPane implements PaneHandle {
     this.config = { ...this.config, source, symbol: meta.symbol, timeframe };
     this.meta = meta;
     if (periodChanged) this.chartRef?.setPeriod(getTimeframe(timeframe)!.period);
+    this.vpan?.reset();
     this.chartRef?.setSymbol(this.symbolInfo());
     this.renderHead();
     this.deps.onConfigChange();
@@ -240,6 +245,7 @@ export class SecondaryPane implements PaneHandle {
       return;
     }
     this.config = { ...this.config, timeframe: tf };
+    this.vpan?.reset();
     this.chartRef?.setPeriod(timeframe.period);
     this.renderHead();
     this.deps.onConfigChange();
