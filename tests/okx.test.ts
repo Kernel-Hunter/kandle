@@ -78,7 +78,7 @@ describe('OkxSource', () => {
     const got: number[] = [];
     new OkxSource({ webSocketFactory: factory }).subscribe('BTC-USDT', '1D', (c) => got.push(c.time));
     last().open();
-    expect(last().url).toBe('wss://ws.okx.com:8443/ws/v5/business');
+    expect(last().url).toBe('wss://ws.okx.com/ws/v5/business');
     expect(last().messages()).toEqual([{ op: 'subscribe', args: [{ channel: 'candle1Dutc', instId: 'BTC-USDT' }] }]);
     last().receive('pong');
     last().receive({ arg: { channel: 'candle1Dutc', instId: 'BTC-USDT' }, data: [['1792022400000', '1', '1', '1', '1', '1', '0', '0', '0']] });

@@ -187,7 +187,7 @@ describe('ticker feeds', () => {
     const ws = fakeSockets();
     const got: Ticker[] = [];
     const stop = okxTickerFeed({ webSocketFactory: ws.factory }).watch(['BTC-USDT'], (t) => got.push(t));
-    expect(ws.last().url).toBe('wss://ws.okx.com:8443/ws/v5/public');
+    expect(ws.last().url).toBe('wss://ws.okx.com/ws/v5/public');
     ws.last().open();
     expect(ws.last().messages()).toEqual([{ op: 'subscribe', args: [{ channel: 'tickers', instId: 'BTC-USDT' }] }]);
     ws.last().receive('pong');
