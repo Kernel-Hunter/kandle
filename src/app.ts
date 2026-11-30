@@ -5,6 +5,7 @@ import { getIndicatorDef, registerCustomIndicators } from './chart/indicators';
 import { DRAWING_TOOLS, registerCustomOverlays } from './chart/overlays';
 import { CHART_TYPE_LABELS, nextChartType, parseChartStyleChange, type ChartStyle } from './chart/chartStyle';
 import { applyChartType, applyPriceScale, registerChartTypes } from './chart/chartStyleRender';
+import { compactLegend, NARROW_CHART } from './chart/compactLegend';
 import { enableVerticalPan, type VerticalPan } from './chart/verticalPan';
 import { SOURCES, cachedSymbols, getSource, loadSymbols } from './data/sources';
 import { SeriesFeeds } from './data/feeds';
@@ -42,6 +43,7 @@ const DOWN = '#f23645';
 
 /** Grid, candle and axis colors for a theme. Embed mode uses them too. */
 export function chartStyles(theme: Theme): DeepPartial<Styles> {
+  const narrow = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW_CHART).matches;
   const dark = theme === 'dark';
   const grid = dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
   const text = dark ? '#8a929e' : '#5f6873';
@@ -65,6 +67,7 @@ export function chartStyles(theme: Theme): DeepPartial<Styles> {
     xAxis: { axisLine: { color: axisLine }, tickText: { color: text }, tickLine: { color: axisLine } },
     yAxis: { axisLine: { color: axisLine }, tickText: { color: text }, tickLine: { color: axisLine } },
     separator: { color: axisLine },
+    ...compactLegend(narrow),
   };
 }
 
