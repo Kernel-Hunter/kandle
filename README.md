@@ -1,3 +1,5 @@
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [العربية](README.ar.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png">
   <img alt="Kandle: free, open source charts in your browser that your AI agent can read and draw on" src="docs/readme/banner-light.png">
@@ -7,8 +9,7 @@
   <a href="https://kernel-hunter.github.io/kandle/"><b>Open the app</b></a> ·
   <a href="#use-it-with-your-ai-agent">Connect your agent</a> ·
   <a href="#scripts">Script docs</a> ·
-  <a href="https://github.com/Kernel-Hunter/kandle/releases">Releases</a> ·
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="https://github.com/Kernel-Hunter/kandle/releases">Releases</a>
 </p>
 
 <p align="center">
@@ -792,6 +793,8 @@ Its free plan does not include historical candles, so it cannot draw a chart.
 ## Contributing
 
 Missing something? Tell us in [What should Kandle do next?](https://github.com/Kernel-Hunter/kandle/issues/22), or open a [bug report](https://github.com/Kernel-Hunter/kandle/issues/new?template=bug_report.yml) or [discussion](https://github.com/Kernel-Hunter/kandle/discussions). Bug reports, new indicators, data sources and script functions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, where things live and what a pull request needs.
+
+Translations are welcome. Corrections from native speakers are welcome as pull requests; the English README is the source.
 
 Good places to start:
 

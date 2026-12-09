@@ -28,3 +28,4 @@ pnpm build      # type check, production build, and the MCP server
 - For a new data source, use the provider's official API only, and say whether its data is live or delayed.
 - For a new script function, add a test that checks its output against an independent calculation.
 - Don't copy code, text or assets from other charting products. Kandle is written from public documentation and its own tests.
+- Translations of the README are welcome, and corrections from native speakers are welcome as pull requests. The English README is the source.
