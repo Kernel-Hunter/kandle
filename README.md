@@ -25,6 +25,16 @@
 
 <p align="center"><sub>An agent connected over MCP marks resistance and a support zone, adds RSI and runs an EMA cross script.</sub></p>
 
+## What is different
+
+- **Free, no sign-up, in your browser.** There is no account and no server of ours. Charts, scripts and keys stay in local storage.
+- **Live exchange data with no key.** Binance, Coinbase, Bybit, OKX and Kraken stream straight to your browser.
+- **Your AI agent can draw on your chart.** `kandle-mcp` has 28 tools: read candles and indicators, draw levels and Fibonacci retracements, set alerts, run scripts, take screenshots. You watch it happen.
+- **Scripts with `ta.*` functions.** Write indicators and strategies in Kandle Script (`ta.sma`, `ta.ema`, `ta.rsi`, `ta.crossover` and more) in the editor under the chart.
+- **Backtests you can repeat without a browser.** `pnpm backtest` runs a strategy on a CSV file and writes `trades.csv` and `summary.json`. See [examples/backtest](examples/backtest).
+- **Chart links you can write by hand.** `?symbol=ETHUSDT&tf=4h&ind=RSI` opens a chart, so a person or a chat assistant can make a link without the app. See [Write a link by hand](#write-a-link-by-hand).
+- **Compare symbols and keep notes.** Draw up to 5 other markets over the chart on a percent scale, and keep a note per symbol under the watchlist.
+
 ## Get started
 
 Open **[kernel-hunter.github.io/kandle](https://kernel-hunter.github.io/kandle/)**. There is nothing to install, and live crypto data from five exchanges works without a key. Type any letter to search for a symbol, press `/` for indicators and `Alt+S` for the script editor.
