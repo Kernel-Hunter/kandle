@@ -78,7 +78,8 @@ export function parseKrakenPairs(json: unknown): SymbolMeta[] {
       base,
       quote,
       pricePrecision: typeof p.pair_decimals === 'number' ? p.pair_decimals : 2,
-      volumePrecision: typeof p.lot_decimals === 'number' ? p.lot_decimals : 4,
+      // Kraken allows 8 decimals per lot; four is enough to read a volume bar and keeps the legend short.
+      volumePrecision: typeof p.lot_decimals === 'number' ? Math.min(p.lot_decimals, 4) : 4,
       market: 'crypto',
     });
   }

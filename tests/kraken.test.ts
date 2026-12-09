@@ -45,7 +45,7 @@ describe('Kraken parsing', () => {
         HALTEDUSD: { altname: 'HALTEDUSD', wsname: 'HALT/USD', base: 'HALT', quote: 'ZUSD', status: 'cancel_only' },
       },
     };
-    expect(parseKrakenPairs(json)).toEqual([{ symbol: 'XBTUSD', base: 'BTC', quote: 'USD', pricePrecision: 1, volumePrecision: 8, market: 'crypto' }]);
+    expect(parseKrakenPairs(json)).toEqual([{ symbol: 'XBTUSD', base: 'BTC', quote: 'USD', pricePrecision: 1, volumePrecision: 4, market: 'crypto' }]);
   });
 
   it('classifies errors from the error array', () => {
