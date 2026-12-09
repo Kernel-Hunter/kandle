@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/Kernel-Hunter/kandle/discussions
+    about: Not sure it is a bug or a feature? Start a discussion.
+  - name: What should Kandle do next?
+    url: https://github.com/Kernel-Hunter/kandle/issues/22
+    about: One thread for what you miss or want next. Add a comment or a thumbs up.
