@@ -596,6 +596,25 @@ Kandle stores the chart, compressed, after the `#` in the link. Browsers do not 
 
 A link opens as a temporary view under a **Shared chart** bar, and your own saved chart is not changed. **Keep it** saves the shared chart as yours: its chart settings and indicators replace yours, and your own drawings and scripts stay. **Back to my chart** closes it. Scripts in a link do not run until you click **Run scripts**, and **Show code** lets you read them first. They run the same way as a script you paste into the editor. Charts from Twelve Data, Alpaca or Polygon would use your own saved API key, so in a shared view they wait with a **Load it** button and nothing is sent to that provider until you click it; after **Keep it** they load as usual. A damaged or edited link shows a message and opens your own chart.
 
+### Write a link by hand
+
+For a quick link in a chat, a note or a bookmark, put the chart in the address:
+
+```
+https://kernel-hunter.github.io/kandle/?symbol=ETHUSDT&source=binance&tf=4h&ind=RSI,EMA:20:50&type=line
+```
+
+| Key | Value | Default |
+|---|---|---|
+| `symbol` | Required. `ETHUSDT`, `ETH/USDT` and `ETH-USDT` all work | |
+| `source` | `binance`, `coinbase`, `bybit`, `okx` or `kraken` | `binance` |
+| `tf` | `1m`, `5m`, `15m`, `1h`, `4h`, `1d`, `1w` | `1h` |
+| `ind` | Comma list. `RSI` uses the default length, `EMA:20:50` sets lengths | none |
+| `type` | `candles`, `hollow_candles`, `bars`, `line`, `area`, `heikin_ashi` | your own |
+| `scale` | `normal`, `log`, `percent` | your own |
+
+It opens the same temporary view as a share link, with **Keep it** and **Back to my chart**. A value Kandle does not know shows an error and opens your own chart. Drawings, scripts and layouts need a normal share link.
+
 Agents can make links with the `get_share_link` tool. In the page, `await window.kandle.share({ include: { scripts: true } })` returns the URL.
 
 ## Embed a chart

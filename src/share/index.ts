@@ -23,6 +23,7 @@ import {
 } from './codec';
 import { keyGate } from './keyGate';
 import { DEFAULT_EMBED_OPTIONS, EMBED_SIZES, appPage, embedTitle, embedUrl, iframeSnippet, type EmbedOptions } from './embed';
+import { withoutReadableParams } from './readable';
 import type { SharedView } from './view';
 import './share.css';
 
@@ -368,9 +369,9 @@ export interface SharedBannerOptions {
   runScript(script: SharedScript): Promise<string | null>;
 }
 
-/** Leaves the shared view: drops the #s= part so a reload opens the user's own chart. */
+/** Leaves the shared view: drops the #s= part and a readable link's query so a reload opens the user's own chart. */
 function clearHash(): void {
-  history.replaceState(null, '', window.location.pathname + window.location.search);
+  history.replaceState(null, '', window.location.pathname + withoutReadableParams(window.location.search));
 }
 
 function plural(n: number, word: string): string {
