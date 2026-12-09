@@ -263,9 +263,11 @@ exitLow = ta.lowest(low, exitLen)
 exitHigh = ta.highest(high, exitLen)
 
 // Stop orders just outside the channel fill on the breakout bar itself.
-if strategy.position_size <= 0
+// While the channel is still na, an entry would become a market order, so wait for it.
+ready = not na(upper) and not na(lower)
+if ready and strategy.position_size <= 0
     strategy.entry("Long", strategy.long, stop = upper + syminfo.mintick)
-if strategy.position_size >= 0
+if ready and strategy.position_size >= 0
     strategy.entry("Short", strategy.short, stop = lower - syminfo.mintick)
 // Exit on a break of the shorter channel in the other direction.
 strategy.exit("Long exit", "Long", stop = exitLow - syminfo.mintick)

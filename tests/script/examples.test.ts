@@ -28,6 +28,17 @@ describe('example scripts', () => {
   }
 });
 
+describe('strategy examples', () => {
+  it('Donchian breakout does not trade while its channel is still warming up', () => {
+    const ex = EXAMPLES.find((x) => x.name === 'Donchian breakout strategy')!;
+    const e = compile(ex.source);
+    expect(e.run(CANDLES).error).toBeNull();
+    const first = e.strategy!.trades[0];
+    // The default entry channel is 20 bars, so the first bar it can trade on is index 20.
+    expect(first.entryTime).toBeGreaterThanOrEqual(CANDLES[19].timestamp);
+  });
+});
+
 describe('saved scripts', () => {
   it('keeps valid script records in the layout and drops junk', () => {
     const layout = sanitizeLayout({
