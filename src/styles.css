@@ -1055,3 +1055,19 @@ kbd {
 .modal-indicators .search-input {
   text-transform: none;
 }
+
+.about-line {
+  margin: 0 0 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-star {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.about-star:hover {
+  color: var(--text);
+}

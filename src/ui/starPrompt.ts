@@ -15,12 +15,20 @@ export const MIN_ACTIVE_MS = 20_000;
 /** Never within the first seconds of a page load. */
 export const MIN_ON_PAGE_MS = 15_000;
 export const SHOW_MS = 9_000;
+/** After "Remind me later" (or a timeout) the prompt returns once: after this many visits or days. */
+export const SNOOZE_VISITS = 3;
+export const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 
 interface StarState {
   visits: number;
   activeMs: number;
-  /** Set once the prompt was shown and then dismissed, timed out or clicked. */
+  /** Set once the prompt was answered: star click, Not now or Esc, or a second snooze. */
   done: boolean;
+  /** Times the prompt was put off. It is put off once; the next one ends it. */
+  snoozes: number;
+  /** Visit count and clock time from which a snoozed prompt may come back. */
+  snoozeVisit: number;
+  snoozeAt: number;
 }
 
 const key = () => `${APP.id}:star`;
@@ -30,7 +38,7 @@ const key = () => `${APP.id}:star`;
  * use, and never again after it was shown. Nothing leaves the browser.
  */
 export class StarTracker {
-  private state: StarState = { visits: 0, activeMs: 0, done: false };
+  private state: StarState = { visits: 0, activeMs: 0, done: false, snoozes: 0, snoozeVisit: 0, snoozeAt: 0 };
 
   constructor(private readonly storage: KeyValueStorage) {
     try {
@@ -40,6 +48,9 @@ export class StarTracker {
           visits: Number.isFinite(raw.visits) ? Math.max(0, Math.floor(raw.visits as number)) : 0,
           activeMs: Number.isFinite(raw.activeMs) ? Math.max(0, raw.activeMs as number) : 0,
           done: raw.done === true,
+          snoozes: raw.snoozes === 1 ? 1 : 0,
+          snoozeVisit: Number.isFinite(raw.snoozeVisit) ? Math.max(0, Math.floor(raw.snoozeVisit as number)) : 0,
+          snoozeAt: Number.isFinite(raw.snoozeAt) ? Math.max(0, raw.snoozeAt as number) : 0,
         };
       }
     } catch {
@@ -66,9 +77,10 @@ export class StarTracker {
   }
 
   /** True when the prompt may appear now: never on a first load, only after real use. */
-  due(): boolean {
-    const { visits, activeMs, done } = this.state;
+  due(now: number = Date.now()): boolean {
+    const { visits, activeMs, done, snoozes, snoozeVisit, snoozeAt } = this.state;
     if (done) return false;
+    if (snoozes > 0) return visits >= snoozeVisit || now >= snoozeAt;
     if (activeMs >= ACTIVE_MS_NEEDED) return true;
     return visits >= VISITS_NEEDED && activeMs >= MIN_ACTIVE_MS;
   }
@@ -76,6 +88,26 @@ export class StarTracker {
   /** The prompt was shown and answered, or timed out: do not show it again. */
   finish(): void {
     this.state.done = true;
+    this.save();
+  }
+
+  /** True once the prompt was put off, so the next showing is the last. */
+  get snoozed(): boolean {
+    return this.state.snoozes > 0;
+  }
+
+  /**
+   * "Remind me later", or the card timing out: it comes back once, after three more visits or
+   * three days, whichever is first. A second snooze ends it for good.
+   */
+  snooze(now: number = Date.now()): void {
+    if (this.state.snoozes > 0) {
+      this.finish();
+      return;
+    }
+    this.state.snoozes = 1;
+    this.state.snoozeVisit = this.state.visits + SNOOZE_VISITS;
+    this.state.snoozeAt = now + SNOOZE_MS;
     this.save();
   }
 
@@ -98,20 +130,35 @@ export function isBusy(root: ParentNode = document): boolean {
   return el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 }
 
+const STAR_GLYPH =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>';
+
 function showPrompt(root: HTMLElement, tracker: StarTracker): void {
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const close = () => {
+  let closed = false;
+  /** Takes the card away with a short fade, or at once when motion is reduced. */
+  const leave = (record: () => void) => {
+    if (closed) return;
+    closed = true;
     if (timer) clearTimeout(timer);
     document.removeEventListener('keydown', onKey);
-    tracker.finish();
-    card.remove();
+    record();
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm) return card.remove();
+    card.classList.add('leaving');
+    card.addEventListener('animationend', () => card.remove(), { once: true });
+    setTimeout(() => card.remove(), 400);
   };
+  /** Starred, Not now or Esc: the answer is final. */
+  const close = () => leave(() => tracker.finish());
+  /** Remind me later, or no answer: it asks once more, later. */
+  const later = () => leave(() => tracker.snooze());
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close();
   };
   const arm = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(close, SHOW_MS);
+    timer = setTimeout(later, SHOW_MS);
   };
   const count = h('span', { class: 'star-count' });
   const star = h(
@@ -123,8 +170,21 @@ function showPrompt(root: HTMLElement, tracker: StarTracker): void {
   const card = h(
     'div',
     { class: 'star-prompt', role: 'status', 'aria-live': 'polite' },
-    h('p', { class: 'star-text' }, `Enjoying ${APP.name}? A GitHub star helps other traders find it.`),
-    h('div', { class: 'star-actions' }, star, h('button', { class: 'btn', type: 'button', onclick: close }, 'Not now')),
+    h('span', { class: 'star-badge', html: STAR_GLYPH }),
+    h(
+      'div',
+      { class: 'star-body' },
+      h('p', { class: 'star-title' }, `Enjoying ${APP.name}?`),
+      h('p', { class: 'star-text' }, 'A star helps other traders find it.'),
+    ),
+    h(
+      'div',
+      { class: 'star-actions' },
+      star,
+      // Once it was put off, the next showing is the last, so there is nothing to postpone.
+      tracker.snoozed ? null : h('button', { class: 'btn btn-quiet', type: 'button', onclick: later }, 'Remind me later'),
+      h('button', { class: 'btn btn-quiet', type: 'button', onclick: close }, 'Not now'),
+    ),
   );
   // Hovering or focusing the card keeps it open; leaving restarts the clock.
   card.addEventListener('pointerenter', () => timer && clearTimeout(timer));
@@ -140,7 +200,7 @@ function showPrompt(root: HTMLElement, tracker: StarTracker): void {
   fetch(REPO_API, { signal: ctl.signal, headers: { Accept: 'application/vnd.github+json' } })
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { stargazers_count?: number } | null) => {
-      if (j && Number.isFinite(j.stargazers_count) && card.isConnected) count.textContent = ` ★ ${j.stargazers_count}`;
+      if (j && Number.isFinite(j.stargazers_count) && card.isConnected) count.textContent = String(j.stargazers_count);
     })
     .catch(() => undefined)
     .finally(() => clearTimeout(abort));
