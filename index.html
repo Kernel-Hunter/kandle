@@ -17,6 +17,21 @@
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>%APP_NAME%: Free Open-Source TradingView Alternative with Bar Replay</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "%APP_NAME%",
+        "url": "https://kernel-hunter.github.io/kandle/",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Any, in a web browser",
+        "description": "Free, open-source TradingView alternative for crypto, stocks and forex: 36 indicators, drawing tools, alerts, bar replay, up to 4 charts and scripts with backtests. No account.",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "codeRepository": "https://github.com/Kernel-Hunter/kandle"
+      }
+    </script>
     <style>.seo-intro{max-width:44rem;margin:12vh auto 0;padding:0 1rem;font:16px/1.5 system-ui,sans-serif;color:#d1d4dc}.seo-intro h1{font-size:1.5rem;margin:0 0 .5rem}</style>
   </head>
   <body>
@@ -24,6 +39,7 @@
       <section class="seo-intro">
         <h1>%APP_NAME%: free, open-source TradingView alternative</h1>
         <p>%APP_NAME% is a free charting app for crypto, stocks and forex that runs in your browser, with no account. It has 36 indicators, drawing tools, alerts, bar replay (chart replay) and up to 4 charts side by side, plus scripts you can backtest. Market data goes from each provider straight to your browser, and your AI agent can read and draw on the chart over MCP.</p>
+        <p>Open a chart: <a href="?symbol=BTCUSDT&amp;tf=1h&amp;ind=EMA,VOL">BTC/USDT</a>, <a href="?symbol=ETHUSDT&amp;tf=4h&amp;ind=RSI">ETH/USDT</a>, <a href="?symbol=SOLUSDT&amp;tf=1D&amp;ind=MACD">SOL/USDT</a>, <a href="?symbol=XRPUSDT&amp;tf=1D">XRP/USDT</a>. Source and docs: <a href="https://github.com/Kernel-Hunter/kandle">GitHub</a>.</p>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>
