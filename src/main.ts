@@ -8,6 +8,7 @@ import { keyGate, keyedSources } from './share/keyGate';
 import { openSharedView, type SharedView } from './share/view';
 import { browserStorage, type KeyValueStorage } from './store/layout';
 import { h } from './ui/dom';
+import { shouldShowWelcome, showWelcome } from './ui/welcome';
 import { watchForUpdates } from './update';
 
 const root = document.getElementById('app');
@@ -68,8 +69,10 @@ if (embed.embed) {
   const storage = browserStorage();
   openLink(storage)
     .then(async ({ view, error }) => {
+      const first = shouldShowWelcome(storage, { linked: !!view || isReadableLink(window.location.search), layoutSaved: storage.getItem(`${APP.id}:layout`) !== null });
       const app = new App(root, view?.storage ?? storage, view);
       await app.start();
+      if (first) showWelcome(root, storage);
       if (error) app.toast(error, 'error');
       // A tab left open learns about a new deploy; embeds and framed pages never check.
       watchForUpdates(() => app.offerUpdate());
