@@ -760,7 +760,7 @@ Its free plan does not include historical candles, so it cannot draw a chart.
 
 ## Contributing
 
-Bug reports, new indicators, data sources and script functions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, where things live and what a pull request needs.
+Missing something? Tell us in [What should Kandle do next?](https://github.com/Kernel-Hunter/kandle/issues/22), or open a [bug report](https://github.com/Kernel-Hunter/kandle/issues/new?template=bug_report.yml) or [discussion](https://github.com/Kernel-Hunter/kandle/discussions). Bug reports, new indicators, data sources and script functions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, where things live and what a pull request needs.
 
 Good places to start:
 
