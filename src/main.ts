@@ -2,6 +2,7 @@ import './styles.css';
 import { App } from './app';
 import { APP } from './config';
 import { ShareError, decodeShareHash, isShareHash } from './share/codec';
+import { isReadableLink, parseReadableLink, withoutReadableParams } from './share/readable';
 import { EMBED_PARAM, isFramed, parseEmbedParams } from './share/embed';
 import { keyGate, keyedSources } from './share/keyGate';
 import { openSharedView, type SharedView } from './share/view';
@@ -17,14 +18,15 @@ if (!root) throw new Error('Missing #app element');
  * leaves the saved chart alone and says why.
  */
 async function openLink(storage: KeyValueStorage): Promise<{ view: SharedView | null; error: string | null }> {
-  if (!isShareHash(window.location.hash)) return { view: null, error: null };
+  const readable = !isShareHash(window.location.hash) && isReadableLink(window.location.search);
+  if (!readable && !isShareHash(window.location.hash)) return { view: null, error: null };
   try {
-    const { chart, notes } = await decodeShareHash(window.location.hash);
+    const { chart, notes } = readable ? parseReadableLink(window.location.search) : await decodeShareHash(window.location.hash);
     // The link picks the source but the key is the viewer's: those charts wait for a click.
     keyGate().hold(keyedSources(chart));
     return { view: openSharedView(storage, chart, notes), error: null };
   } catch (error) {
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+    history.replaceState(null, '', window.location.pathname + withoutReadableParams(window.location.search));
     const detail = error instanceof ShareError ? error.message : 'The link could not be read.';
     return { view: null, error: `Could not open the shared chart. ${detail} Your own chart is shown instead.` };
   }
