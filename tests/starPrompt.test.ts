@@ -12,11 +12,11 @@ describe('StarTracker', () => {
   it('is not due on a first load, nor with a little use on the first visit', () => {
     const t = visit(new MemoryStorage());
     expect(t.due()).toBe(false);
-    t.addActive(60_000, true);
+    t.addActive(ACTIVE_MS_NEEDED - 30_000, true);
     expect(t.due()).toBe(false);
   });
 
-  it('is due after about two minutes of active use', () => {
+  it('is due after about a minute of active use', () => {
     const t = visit(new MemoryStorage());
     t.addActive(ACTIVE_MS_NEEDED - 1000, true);
     expect(t.due()).toBe(false);
@@ -43,9 +43,9 @@ describe('StarTracker', () => {
   it('keeps counting across visits through storage', () => {
     const storage = new MemoryStorage();
     const a = visit(storage);
-    a.addActive(90_000, true);
+    a.addActive(40_000, true);
     const b = visit(storage);
-    b.addActive(30_000, true);
+    b.addActive(20_000, true);
     expect(b.due()).toBe(true);
   });
 
