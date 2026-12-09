@@ -57,11 +57,11 @@
 }
 
 .st-up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .st-down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 /* ---------------------------------------------------------------- overview */
@@ -113,11 +113,11 @@
 }
 
 .st-kpi-sub.st-up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .st-kpi-sub.st-down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .st-note {
@@ -126,7 +126,7 @@
   border-bottom: 1px solid var(--border);
   font-size: 12px;
   line-height: 17px;
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .st-main {

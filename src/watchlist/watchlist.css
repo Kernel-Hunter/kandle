@@ -144,11 +144,11 @@
 }
 
 .wl-last.tick-up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .wl-last.tick-down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .wl-chg {
@@ -163,12 +163,12 @@
 
 .wl-pct.up,
 .wl-abs.up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .wl-pct.down,
 .wl-abs.down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .wl-pct.flat,

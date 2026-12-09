@@ -50,11 +50,11 @@
 }
 
 .cmp-change.up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .cmp-change.down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .cmp-remove {

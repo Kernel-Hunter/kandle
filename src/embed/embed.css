@@ -101,11 +101,11 @@
 }
 
 .em-price.up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .em-price.down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .em-open {

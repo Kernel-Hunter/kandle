@@ -1,3 +1,4 @@
+import { normaliseChartTabOrder } from '../chart/tabOrder';
 import { dispose, init, type Chart, type DeepPartial, type Styles } from 'klinecharts';
 import { DEFAULT_CHART_STYLE, type ChartStyle } from '../chart/chartStyle';
 import { applyChartType, applyPriceScale } from '../chart/chartStyleRender';
@@ -162,6 +163,7 @@ export class SecondaryPane implements PaneHandle {
     const chart = init(this.chartEl, { locale: 'en-US', styles: this.deps.theme() });
     if (!chart) throw new Error(`Chart ${this.index} failed to initialise`);
     this.chartRef = chart;
+    normaliseChartTabOrder(this.chartEl);
     this.applyTheme(this.deps.theme());
     applyPriceScale(chart, this.chartStyle().scale);
     this.vpan = enableVerticalPan(chart, this.chartEl);

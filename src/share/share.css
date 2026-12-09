@@ -77,7 +77,7 @@
 }
 
 .sh-note.sh-error {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .sh-privacy {
@@ -110,7 +110,7 @@
 
 .sb-icon {
   display: flex;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .sb-title {

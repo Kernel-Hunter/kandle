@@ -1,3 +1,4 @@
+import { normaliseChartTabOrder } from './chart/tabOrder';
 import { init, type Chart, type DeepPartial, type Overlay, type OverlayEvent, type Styles } from 'klinecharts';
 import { APP } from './config';
 import { createDataLoader } from './chart/loader';
@@ -178,6 +179,7 @@ export class App {
     this.applyTheme(this.layout.theme, false);
 
     const chart = init(this.el.chart, { locale: 'en-US', styles: this.layout.theme });
+    normaliseChartTabOrder(this.el.chart);
     if (!chart) throw new Error('Chart failed to initialise');
     this.chart = chart;
     this.chart.setStyles(chartStyles(this.layout.theme));
@@ -262,7 +264,7 @@ export class App {
     const topbar = h(
       'header',
       { class: 'topbar' },
-      h('div', { class: 'brand', title: APP.tagline }, h('span', { html: ICONS.logo }), h('span', { class: 'brand-name' }, APP.name)),
+      h('h1', { class: 'brand', title: APP.tagline }, h('span', { html: ICONS.logo }), h('span', { class: 'brand-name' }, APP.name)),
       this.el.symbolBtn,
       this.el.timeframes,
       this.el.timeframeSelect,

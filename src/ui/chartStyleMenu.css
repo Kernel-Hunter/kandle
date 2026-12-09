@@ -16,7 +16,7 @@
 }
 
 .cs-btn[aria-expanded='true'] {
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 
@@ -57,7 +57,7 @@
 }
 
 .cs-item.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
 }
 

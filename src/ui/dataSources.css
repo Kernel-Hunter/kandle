@@ -55,11 +55,11 @@
 }
 
 .ds-ok {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .ds-error {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .ds-info {
@@ -84,7 +84,7 @@
 }
 
 .ds-fresh-live {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .ds-fresh-end-of-day,
@@ -121,7 +121,7 @@
 }
 
 .ds-link {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .mk-badge {

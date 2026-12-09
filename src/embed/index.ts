@@ -5,6 +5,7 @@
  * Storage stays in memory (src/embed/state.ts) and scripts in the link never run. A footer
  * names the chart and links to it in the full app.
  */
+import { normaliseChartTabOrder } from '../chart/tabOrder';
 import { init, type Chart, type Crosshair, type DeepPartial, type Styles } from 'klinecharts';
 import { chartStyles } from '../app';
 import { APP } from '../config';
@@ -75,6 +76,7 @@ async function mountPane(cell: HTMLElement, spec: EmbedPane, hooks: PaneHooks): 
   const loading = h('div', { class: 'loading', hidden: true }, h('span', { class: 'spinner' }));
   cell.append(el, loading);
   const chart = init(el, { locale: 'en-US', styles: hooks.theme });
+  normaliseChartTabOrder(el);
   if (!chart) {
     hooks.note(`${spec.symbol} could not be drawn in this browser.`);
     return null;
