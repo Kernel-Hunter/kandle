@@ -1,6 +1,6 @@
 import type { DataLoader, DataLoaderGetBarsParams, KLineData } from 'klinecharts';
 import type { Candle, DataSource, StreamStatus } from '../data/types';
-import type { TimeframeId } from '../data/timeframes';
+import { getTimeframe, type TimeframeId } from '../data/timeframes';
 
 export const PAGE_SIZE = 500;
 
@@ -85,20 +85,66 @@ export function createDataLoader(hooks: LoaderHooks): DataLoader & { generation(
       const { source, symbol, timeframe } = hooks.resolve();
       if (hooks.held?.(source)) return;
       const myGeneration = generation;
+      let interrupted = false;
+      let backfilling = false;
+      let queued: Candle[] = [];
+
+      const push = (candle: Candle, notify = true) => {
+        // Some feeds replay a few recent bars on connect; the chart already has those.
+        if (lastCandle && candle.time < lastCandle.time) return;
+        lastCandle = candle;
+        params.callback(candleToKLine(candle));
+        if (notify) hooks.onLiveCandle?.(candle);
+      };
+
+      /**
+       * A stream only carries the bar in progress, so bars that closed while the connection was
+       * down never arrive. Fetch the recent ones and replay them in order, then the live bars
+       * that came in meanwhile.
+       */
+      const backfill = async () => {
+        const from = lastCandle?.time;
+        if (from === undefined) return;
+        backfilling = true;
+        try {
+          const ms = getTimeframe(timeframe)!.ms;
+          const missed = Math.ceil((Date.now() - from) / ms) + 2;
+          const recent = await source.fetchCandles(symbol, timeframe, { limit: Math.min(PAGE_SIZE, Math.max(3, missed)) });
+          if (myGeneration !== generation) return;
+          const fresh = recent.filter((c) => c.time >= from).sort((a, b) => a.time - b.time);
+          fresh.forEach((c) => push(c, false));
+        } catch {
+          // The stream is back; the next bar still lands, there is just a gap to scroll past.
+        } finally {
+          backfilling = false;
+          const pending = queued;
+          queued = [];
+          if (myGeneration === generation) pending.forEach((c) => push(c));
+        }
+        if (myGeneration === generation && lastCandle) hooks.onLiveCandle?.(lastCandle);
+      };
+
       unsubscribe = source.subscribe(
         symbol,
         timeframe,
         (candle) => {
           if (myGeneration !== generation) return;
-          // Some feeds replay a few recent bars on connect; the chart already has those.
-          if (lastCandle && candle.time < lastCandle.time) return;
-          lastCandle = candle;
-          params.callback(candleToKLine(candle));
-          hooks.onLiveCandle?.(candle);
+          if (backfilling) {
+            queued.push(candle);
+            return;
+          }
+          push(candle);
         },
         {
           seed: lastCandle,
-          onStatus: (s) => hooks.onStreamStatus?.(s),
+          onStatus: (s) => {
+            hooks.onStreamStatus?.(s);
+            if (s === 'reconnecting') interrupted = true;
+            else if (s === 'live' && interrupted) {
+              interrupted = false;
+              void backfill();
+            }
+          },
           onError: (message) => {
             if (myGeneration === generation) hooks.onError?.(`${symbol}: ${message}`);
           },
