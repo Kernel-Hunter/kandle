@@ -250,6 +250,64 @@ describe('openManagedSocket heartbeat', () => {
   });
 });
 
+describe('openManagedSocket network events', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function fakeNetwork() {
+    const listeners = new Map<string, Set<() => void>>();
+    return {
+      addEventListener: (type: string, fn: () => void) => void (listeners.get(type) ?? listeners.set(type, new Set()).get(type)!).add(fn),
+      removeEventListener: (type: string, fn: () => void) => void listeners.get(type)?.delete(fn),
+      fire: (type: string) => listeners.get(type)?.forEach((fn) => fn()),
+      count: () => [...listeners.values()].reduce((n, set) => n + set.size, 0),
+    };
+  }
+
+  it('reconnects at once when the network returns, even if the old socket never closed', () => {
+    vi.useFakeTimers();
+    const { factory, sockets, last } = fakeSockets();
+    const network = fakeNetwork();
+    const statuses: string[] = [];
+    openManagedSocket({ url: 'wss://x.test', factory, network, onMessage: () => undefined, onStatus: (s) => statuses.push(s) });
+    last().open();
+    network.fire('offline');
+    network.fire('online');
+    expect(sockets).toHaveLength(2);
+    expect(sockets[0].closed).toBe(true);
+    last().open();
+    expect(statuses).toEqual(['connecting', 'live', 'reconnecting', 'reconnecting', 'live']);
+    // A late close from the abandoned socket does not schedule another reconnect.
+    sockets[0].drop();
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('skips the backoff wait when it was already retrying', () => {
+    vi.useFakeTimers();
+    const { factory, sockets, last } = fakeSockets();
+    const network = fakeNetwork();
+    openManagedSocket({ url: 'wss://x.test', factory, network, onMessage: () => undefined, backoff: [10_000] });
+    last().open();
+    last().drop();
+    expect(sockets).toHaveLength(1);
+    network.fire('online');
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(10_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('stops listening once closed', () => {
+    const { factory, sockets } = fakeSockets();
+    const network = fakeNetwork();
+    const stop = openManagedSocket({ url: 'wss://x.test', factory, network, onMessage: () => undefined });
+    expect(network.count()).toBe(2);
+    stop();
+    expect(network.count()).toBe(0);
+    network.fire('online');
+    expect(sockets).toHaveLength(1);
+  });
+});
+
 describe('source registry', () => {
   it('lists the keyless exchanges and the keyed providers with sign-up links', () => {
     expect(SOURCES.map((s) => s.id)).toEqual(['binance', 'coinbase', 'bybit', 'okx', 'kraken', 'twelvedata', 'alpaca', 'polygon', 'csv']);

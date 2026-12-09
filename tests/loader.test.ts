@@ -137,4 +137,67 @@ describe('createDataLoader', () => {
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(onHeld).toHaveBeenLastCalledWith(null);
   });
+
+  describe('after the stream reconnects', () => {
+    const symbol = { ticker: 'BTCUSDT', pricePrecision: 2, volumePrecision: 2 };
+    const period = { type: 'minute', span: 1 } as const;
+
+    async function setup(recent: Candle[]) {
+      let emit!: (c: Candle) => void;
+      let status!: (s: string) => void;
+      const fetchCandles = vi.fn(async (opts: FetchCandlesOptions) => (opts.before === undefined && opts.limit === PAGE_SIZE ? [candle(9 * MIN), candle(10 * MIN)] : recent));
+      const source = stubSource(fetchCandles);
+      source.subscribe = (_s, _tf, onCandle, options) => {
+        emit = onCandle;
+        status = (st) => options?.onStatus?.(st as never);
+        return () => undefined;
+      };
+      const onLiveCandle = vi.fn();
+      const loader = createDataLoader({ resolve: () => ({ source, symbol: 'BTCUSDT', timeframe: '1m' }), onLiveCandle });
+      await loader.getBars(request('init').params);
+      const callback = vi.fn();
+      loader.subscribeBar!({ symbol, period, callback });
+      return { emit: (c: Candle) => emit(c), status: (s: string) => status(s), fetchCandles, callback, onLiveCandle };
+    }
+    const times = (callback: ReturnType<typeof vi.fn>) => callback.mock.calls.map((c) => (c[0] as KLineData).timestamp / MIN);
+
+    it('fills the bars that closed while it was down, in order', async () => {
+      vi.useFakeTimers({ now: 14 * MIN, toFake: ['Date'] });
+      const t = await setup([candle(10 * MIN), candle(11 * MIN), candle(12 * MIN), candle(13 * MIN)]);
+      t.status('live');
+      t.status('reconnecting');
+      t.status('live');
+      await vi.waitFor(() => expect(t.callback).toHaveBeenCalledTimes(4));
+      expect(times(t.callback)).toEqual([10, 11, 12, 13]);
+      expect(t.fetchCandles).toHaveBeenLastCalledWith({ limit: 6 });
+      expect(t.onLiveCandle).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
+    it('holds a live bar that arrives during the fill and applies it after', async () => {
+      let release!: (v: Candle[]) => void;
+      const t = await setup([]);
+      t.fetchCandles.mockImplementationOnce(() => new Promise<Candle[]>((r) => (release = r)));
+      t.status('reconnecting');
+      t.status('live');
+      t.emit(candle(14 * MIN));
+      expect(t.callback).not.toHaveBeenCalled();
+      release([candle(11 * MIN), candle(12 * MIN), candle(13 * MIN)]);
+      await vi.waitFor(() => expect(t.callback).toHaveBeenCalledTimes(4));
+      expect(times(t.callback)).toEqual([11, 12, 13, 14]);
+    });
+
+    it('does not fetch on the first connect, and survives a failed fetch', async () => {
+      const t = await setup([]);
+      t.status('connecting');
+      t.status('live');
+      expect(t.fetchCandles).toHaveBeenCalledTimes(1); // only the initial page
+      t.fetchCandles.mockRejectedValueOnce(new Error('rate limited'));
+      t.status('reconnecting');
+      t.status('live');
+      await vi.waitFor(() => expect(t.fetchCandles).toHaveBeenCalledTimes(2));
+      t.emit(candle(11 * MIN));
+      expect(times(t.callback)).toEqual([11]);
+    });
+  });
 });
