@@ -7,7 +7,7 @@
 }
 
 .tb-btn.active {
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -450,7 +450,7 @@
 
 .agent-help summary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .agent-help p {
@@ -486,7 +486,7 @@
 }
 
 .agent-failed {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 @media (max-width: 640px) {

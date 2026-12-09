@@ -114,7 +114,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -169,11 +169,11 @@
 }
 
 .sp-message.sp-error {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .sp-message.sp-ok {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 @media (max-width: 640px) {

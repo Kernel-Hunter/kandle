@@ -10,6 +10,10 @@
   --accent-soft: rgba(47, 128, 237, 0.16);
   --up: #22ab94;
   --down: #f23645;
+  /* Text colours: the same hues, tuned to read at 4.5:1 on the panel and tinted backgrounds. */
+  --accent-text: #6aa6f7;
+  --up-text: #22ab94;
+  --down-text: #f5525f;
   --warn: #e3a008;
   --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   --radius: 8px;
@@ -24,7 +28,10 @@
   --panel-2: #eef0f3;
   --border: #e1e4e9;
   --text: #1c2128;
-  --muted: #69717c;
+  --muted: #5a626d;
+  --accent-text: #1a5fc0;
+  --up-text: #0b7566;
+  --down-text: #c91d2d;
   --hover: #eceef2;
   --accent-soft: rgba(47, 128, 237, 0.12);
   --shadow: 0 12px 40px rgba(20, 30, 50, 0.16);
@@ -91,6 +98,8 @@ button:disabled {
 }
 
 .brand {
+  margin: 0;
+  font-size: inherit;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -172,7 +181,7 @@ button:disabled {
 }
 
 .seg-btn.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
 }
 
@@ -190,7 +199,7 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
-  color: var(--accent);
+  color: var(--accent-text);
   font: 600 13px var(--font);
   flex-shrink: 0;
 }
@@ -254,7 +263,7 @@ button:disabled {
 }
 
 .tb-menu-item.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
 }
 
@@ -287,19 +296,19 @@ button:disabled {
 }
 
 .price-last.tick-up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .price-last.tick-down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .price-change.up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .price-change.down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .status {
@@ -392,7 +401,7 @@ button:disabled {
 }
 
 .tool-btn.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
 }
 
@@ -742,7 +751,7 @@ button:disabled {
 }
 
 .catalog-add {
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 16px;
   font-weight: 600;
   opacity: 0;

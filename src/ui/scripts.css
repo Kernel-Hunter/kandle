@@ -2,7 +2,7 @@
 
 .script-error {
   margin: 4px 0 6px;
-  color: var(--down);
+  color: var(--down-text);
   font-family: var(--mono);
   word-break: break-word;
 }
@@ -29,7 +29,7 @@ select.param-input {
 }
 
 .tb-btn.active {
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 
@@ -64,5 +64,5 @@ select.param-input {
 }
 
 .param-changed .param-label {
-  color: var(--accent);
+  color: var(--accent-text);
 }
