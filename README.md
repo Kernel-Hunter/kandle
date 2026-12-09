@@ -472,6 +472,8 @@ State: `strategy.position_size`, `position_avg_price`, `equity`, `netprofit`, `o
 
 <br>
 
+To run a strategy without a browser, see [examples/backtest](examples/backtest): one command runs a script on a CSV file and writes every trade to `trades.csv`, with the fill, fee and data assumptions written down.
+
 Agents get the same results: `run_script` returns the backtest summary and the last 20 trades of a strategy, and `get_backtest` returns up to 500 trades. `run_script` also takes `strategy`, backtest settings named like the `strategy()` arguments, such as `{"initial_capital": 5000, "commission_value": 0.1}`; `null` puts a setting back to the script's value, and with `id` it reruns a strategy already on the chart. In the page, `window.kandle.setStrategySettings(id, settings)` does the same for a script on the chart, `listScripts()` shows each strategy's own settings and the ones in use, and `getBacktest()` lists the settings that differ in `changedSettings`. The risk rules a script sets are in `settings.risk`, `riskStop` names the rule that stopped trading with the reason (or is `null`), and `riskHalts` counts the days an intraday rule paused trading.
 
 </details>
