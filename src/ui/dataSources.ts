@@ -8,6 +8,7 @@ import { errorMessage } from '../data/http';
 import type { DataSource, MarketType } from '../data/types';
 import { CSV_SOURCE_ID, csvStore, datasetMeta } from '../data/csv';
 import { getTimeframe } from '../data/timeframes';
+import { browserBackupStorage, downloadBackup, readBackupFile } from './backup';
 import { csvBadge, openCsvImport, openImportedDataset } from './csvImport';
 
 export const MARKET_LABELS: Record<MarketType, string> = {
@@ -208,6 +209,44 @@ function sourceCard(source: DataSource, rerender: () => void): HTMLElement {
   return card;
 }
 
+/** Export and import of charts, scripts, drawings, alerts, notes and the watchlist. */
+function backupSection(): HTMLElement {
+  const status = h('p', { class: 'ds-status small', role: 'status' });
+  const file = h('input', { type: 'file', accept: '.json,application/json', class: 'csv-file', hidden: true, 'aria-label': 'Backup file' }) as HTMLInputElement;
+  file.addEventListener('change', async () => {
+    const picked = file.files?.[0];
+    file.value = '';
+    if (!picked) return;
+    try {
+      const count = await readBackupFile(picked, browserBackupStorage(), () =>
+        window.confirm('Replace the charts, scripts, drawings, alerts, notes and watchlist saved in this browser with the ones in this file? API keys and imported CSV files are not touched.'),
+      );
+      if (count === null) return;
+      status.textContent = 'Restored. Reloading...';
+      status.className = 'ds-status small ds-ok';
+      window.location.reload();
+    } catch (error) {
+      status.textContent = errorMessage(error);
+      status.className = 'ds-status small ds-error';
+    }
+  });
+  return h(
+    'section',
+    { class: 'ds-card ds-backup' },
+    h('div', { class: 'ds-head' }, h('span', { class: 'ds-name' }, 'Back up your setup')),
+    h('p', { class: 'muted small ds-note' }, `Everything ${APP.name} saves lives in this browser, so clearing site data erases it. Export a file with your charts, indicators, scripts, drawings, alerts, notes and watchlist, and import it here or in another browser. API keys and imported CSV files stay out of it.`),
+    h(
+      'div',
+      { class: 'ds-actions' },
+      h('span', { class: 'spacer' }),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { downloadBackup(browserBackupStorage()); status.textContent = 'Saved a backup file.'; status.className = 'ds-status small ds-ok'; } }, 'Export backup'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => file.click() }, 'Import backup'),
+      file,
+    ),
+    status,
+  );
+}
+
 function ensureModal(): Modal {
   if (modal) return modal;
   const m = createModal('Data sources', { className: 'modal-data' });
@@ -220,6 +259,7 @@ function ensureModal(): Modal {
       `They are saved in this browser's local storage and each one is sent only to its own provider. ${APP.name} has no server and never sees them. Market data is for your own viewing; each provider's terms apply.`,
     ),
     list,
+    backupSection(),
   );
   renderList = (focus) => {
     const rerender = () => renderList?.();
