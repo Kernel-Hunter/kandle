@@ -1,6 +1,6 @@
 import { mcpPackageUrl } from '../packages/mcp/src/protocol';
 
-const VERSION = '0.13.1';
+const VERSION = '0.13.2';
 
 /**
  * Product identity lives here so the project can be renamed in one place.
