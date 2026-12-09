@@ -239,7 +239,7 @@ Keys stay in your browser and only go to that provider's API.
 - Dark and light themes.
 - Keyboard shortcuts for most actions. Press `?` in the app to see them all.
 - Export the chart as a PNG image.
-- A one-time prompt asks for a GitHub star after real use (your third visit, or about two minutes of active use). It never appears on a first load, during drawing or replay, or over a dialog, shows for about nine seconds, and never returns once you answer or it times out. The button opens the repository in a new tab, and the star count comes from GitHub's public API. No tracking, no third-party scripts.
+- A one-time prompt asks for a GitHub star after real use (your third visit, or about a minute of active use). It never appears on a first load, during drawing or replay, or over a dialog, shows for about nine seconds, and never returns once you answer or it times out. The button opens the repository in a new tab, and the star count comes from GitHub's public API. No tracking, no third-party scripts.
 - Back up everything you set up (layout, indicators, scripts, drawings, alerts, notes, watchlist) to a JSON file and restore it in this or another browser, from the **Data** dialog. API keys and imported CSV files are left out.
 - Share a chart as a link: symbol, timeframe, chart type, indicators and drawings, plus scripts and the multi-chart layout if you choose. The link carries the chart itself. See [Share a chart](#share-a-chart). The same popover gives an iframe that shows the chart on a blog or docs page, see [Embed a chart](#embed-a-chart).
 - Scripts: write your own indicators in Kandle Script, with an editor under the chart and 15 example scripts. Scripts can read other timeframes and other symbols with `request.security`.

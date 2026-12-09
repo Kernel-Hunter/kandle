@@ -7,9 +7,9 @@ import { topModal } from './modal';
 export const REPO_URL = 'https://github.com/Kernel-Hunter/kandle';
 const REPO_API = 'https://api.github.com/repos/Kernel-Hunter/kandle';
 
-/** Third visit, or about two minutes of use. */
+/** Third visit, or about a minute of use. */
 export const VISITS_NEEDED = 3;
-export const ACTIVE_MS_NEEDED = 120_000;
+export const ACTIVE_MS_NEEDED = 60_000;
 /** On a later visit the prompt waits for a little use, so it never greets you. */
 export const MIN_ACTIVE_MS = 20_000;
 /** Never within the first seconds of a page load. */
