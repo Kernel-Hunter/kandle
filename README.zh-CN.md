@@ -26,6 +26,16 @@ Claude Code、Codex、Cursor 或 Gemini CLI 可以读取图表、画出支撑位
   <img src="docs/demo.gif" alt="AI 助手读取 BTC/USDT，标出阻力位和支撑区，添加 RSI 并运行 EMA 交叉脚本" width="900">
 </p>
 
+## 有什么不同
+
+- **免费，无需注册，在浏览器中运行。** 没有账号，也没有我们的服务器。图表、脚本和密钥都保存在本地存储中。
+- **无需密钥的实时交易所数据。** Binance、Coinbase、Bybit、OKX 和 Kraken 的数据直接发送到你的浏览器。
+- **AI 助手可以直接在你的图表上画线。** `kandle-mcp` 提供 28 个工具：读取 K 线和指标、画水平线和斐波那契回撤、设置提醒、运行脚本、截图，你可以实时看到每一步。
+- **带 `ta.*` 函数的脚本。** 在图表下方的编辑器中用 Kandle Script 编写指标和策略（`ta.sma`、`ta.ema`、`ta.rsi`、`ta.crossover` 等）。
+- **不需要浏览器的可重复回测。** `pnpm backtest` 在 CSV 文件上运行策略，并写出 `trades.csv` 和 `summary.json`。见 [examples/backtest](examples/backtest)。
+- **可以手写的图表链接。** `?symbol=ETHUSDT&tf=4h&ind=RSI` 就能打开图表，人或聊天助手不用打开应用也能生成链接。
+- **对比品种和每个品种的笔记。** 在图表上以百分比刻度叠加最多 5 个其他市场，并在自选列表下为每个品种记笔记。
+
 ## 连接 AI 助手
 
 Claude Code 只需一行：
