@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "mcp": "pnpm --filter kandle-mcp build && node packages/mcp/bin/kandle-mcp.js"
+    "mcp": "pnpm --filter kandle-mcp build && node packages/mcp/bin/kandle-mcp.js",
+    "backtest": "node examples/backtest/run.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
