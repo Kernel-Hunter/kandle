@@ -8,6 +8,7 @@ import { keyGate, keyedSources } from './share/keyGate';
 import { openSharedView, type SharedView } from './share/view';
 import { browserStorage, type KeyValueStorage } from './store/layout';
 import { h } from './ui/dom';
+import { startStarPrompt } from './ui/starPrompt';
 import { shouldShowWelcome, showWelcome } from './ui/welcome';
 import { watchForUpdates } from './update';
 
@@ -73,6 +74,8 @@ if (embed.embed) {
       const app = new App(root, view?.storage ?? storage, view);
       await app.start();
       if (first) showWelcome(root, storage);
+      // A shared view uses its own temporary storage; the prompt keeps its record in the real one.
+      startStarPrompt(root, storage);
       if (error) app.toast(error, 'error');
       // A tab left open learns about a new deploy; embeds and framed pages never check.
       watchForUpdates(() => app.offerUpdate());

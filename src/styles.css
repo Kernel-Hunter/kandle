@@ -925,9 +925,17 @@ kbd {
 /* ---------------------------------------------------------------- responsive */
 
 @media (max-width: 900px) {
-  .brand-name,
   .status-label {
     display: none;
+  }
+  /* Hidden from sight, still the page heading for screen readers. */
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .topbar {
     gap: 6px;
@@ -985,7 +993,11 @@ kbd {
 
 @media (max-width: 480px) {
   .brand {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .topbar {
     gap: 4px;
