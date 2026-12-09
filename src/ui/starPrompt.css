@@ -1,0 +1,52 @@
+.star-prompt {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: min(340px, calc(100% - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  animation: star-in 180ms ease-out;
+}
+
+.star-text {
+  margin: 0 0 10px;
+}
+
+.star-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.star-link {
+  text-decoration: none;
+  border-color: #1a5fc0;
+  background: #1a5fc0;
+  color: #fff;
+}
+
+@keyframes star-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-prompt {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .star-prompt {
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+    width: auto;
+  }
+}
