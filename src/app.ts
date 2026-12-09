@@ -834,6 +834,12 @@ export class App {
       ['?', 'This list'],
     ];
     modal.body.append(
+      h(
+        'p',
+        { class: 'muted small about-line' },
+        `${APP.name} ${APP.version} · `,
+        h('a', { class: 'about-star', href: APP.repoUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Star on GitHub'),
+      ),
       h('table', { class: 'shortcuts' }, h('tbody', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v))))),
     );
     return modal;
