@@ -127,6 +127,16 @@ plotshape(ta.crossover(fast, slow), "Up", shape.triangleup, location.belowbar, c
 
 在品种搜索或 **Data** 对话框中点击 **Import CSV** 选择文件，或直接把文件拖到图表上，即可导入你自己的 OHLCV 数据。文件需要有表头，包含时间（time、date、datetime 或 timestamp）、open、high、low、close 和可选的 volume 列，顺序和大小写不限；支持逗号、分号或制表符分隔；时间可以是 ISO 8601、`YYYY-MM-DD`、`YYYY-MM-DD HH:mm`（按 UTC）或 Unix 秒、毫秒。周期由 K 线的中位间隔自动识别，图表可以切换到该周期及更高周期。数据只保存在浏览器本地，刷新后仍在，可以在 Data 对话框中删除。脚本、回测、画线、回放和多图布局都可以使用；数据不会更新，所以提醒不会触发。详见 [English README](README.md#csv-import)。
 
+### 导入你的交易
+
+在 **Data** 对话框的 CSV 卡片中点击 **Import trades** 选择文件，即可把你自己的成交以箭头的形式显示在当前主图的品种上（买入为 K 线下方的蓝色上箭头，卖出为上方的粉色下箭头，和策略回测使用的箭头相同）。文件需要有表头，必须包含 `time` 和 `side`（`buy`、`sell`、`long`、`short`，也可以是 `b`、`s`，不分大小写），可选 `price`、`qty` 和 `label` 列，顺序不限。时间格式与上面的 CSV 导入相同，不带时区的时间按 UTC 处理。箭头按时间对应到 K 线，所以在任何周期上都能对齐：1m 图上每笔交易一个箭头，1H 图上同一小时内的交易每个方向合并为一个箭头。`price` 是箭头指向的位置，缺省时买入指向 K 线最低价、卖出指向最高价；标签显示 `label`，没有则显示 `qty`。每个品种最多 20,000 笔，数据只保存在浏览器本地，刷新后仍在，再次打开 **Import trades** 即可替换或移除。和导入的 CSV 文件一样，它们不包含在 JSON 备份中。详见 [English README](README.md#importing-your-trades)。
+
+```csv
+time,side,price,qty,label
+2024-03-05 14:31:12,buy,64210.5,0.25,breakout
+2024-03-05 15:02:40,sell,64388.0,0.25,take profit
+```
+
 ## 本地运行
 
 需要 Node.js 22.12 或更高版本，以及 pnpm。

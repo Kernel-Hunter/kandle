@@ -12,6 +12,9 @@ import { SOURCES, cachedSymbols, getSource, loadSymbols } from './data/sources';
 import { SeriesFeeds } from './data/feeds';
 import { CSV_SOURCE_ID, csvStore } from './data/csv';
 import { bindCsvDrop, setCsvImportHandler } from './ui/csvImport';
+import { setTradesImportHandlers } from './ui/tradesImport';
+import { registerTradeMarkers, tradeMarkersIndicator } from './chart/tradeMarkers';
+import { tradesStore, type Trade } from './data/trades';
 import { TIMEFRAMES, getTimeframe, type TimeframeId } from './data/timeframes';
 import type { Candle, StreamStatus, SymbolMeta } from './data/types';
 import { DEFAULT_LAYOUT, LayoutStore, type DrawingRecord, type KeyValueStorage, type Layout, type Theme } from './store/layout';
@@ -223,6 +226,7 @@ export class App {
     this.features.start();
     this.initDataSources();
     this.initCsvImport();
+    this.initTradeMarkers();
     // Warm the symbol list so search opens instantly.
     loadSymbols(getSource(this.layout.source), this.storage).catch(() => undefined);
   }
@@ -413,6 +417,7 @@ export class App {
     this.vpan?.reset();
     this.chart.setSymbol(this.symbolInfo());
     this.restoreDrawings();
+    this.refreshTrades();
     this.updateHeader();
   }
 
@@ -1052,6 +1057,36 @@ export class App {
       );
     });
   }
+
+  // ---------------------------------------------------------------- imported trades
+
+  private trades: readonly Trade[] = [];
+  private tradesVersion = 0;
+
+  /** Shows the imported trades of the symbol on the chart as arrows, and keeps them in step with the symbol. */
+  private initTradeMarkers(): void {
+    registerTradeMarkers();
+    const id = 'kandle_trade_markers';
+    this.chart.createIndicator(
+      {
+        ...tradeMarkersIndicator(id, { trades: () => this.trades, periodMs: () => getTimeframe(this.layout.timeframe)!.ms }),
+        paneId: CANDLE_PANE,
+      },
+      true,
+    );
+    this.refreshTrades = () => {
+      this.trades = tradesStore().get(this.layout.source, this.layout.symbol);
+      this.chart.overrideIndicator({ name: 'KANDLE_TRADES', id, calcParams: [++this.tradesVersion] });
+    };
+    this.refreshTrades();
+    tradesStore().onChange(() => this.refreshTrades());
+    setTradesImportHandlers(
+      () => ({ source: this.layout.source, symbol: this.layout.symbol, name: this.meta ? displayName(this.meta) : this.layout.symbol }),
+      (count, name) => this.toast(`${count.toLocaleString('en-US')} trade${count === 1 ? '' : 's'} shown on ${name}. Remove them from Data sources, Import trades.`),
+    );
+  }
+
+  private refreshTrades: () => void = () => {};
 
   // ---------------------------------------------------------------- data sources
 

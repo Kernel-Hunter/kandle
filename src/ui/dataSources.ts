@@ -10,6 +10,7 @@ import { CSV_SOURCE_ID, csvStore, datasetMeta } from '../data/csv';
 import { getTimeframe } from '../data/timeframes';
 import { browserBackupStorage, downloadBackup, readBackupFile } from './backup';
 import { csvBadge, openCsvImport, openImportedDataset } from './csvImport';
+import { openTradesImport } from './tradesImport';
 
 export const MARKET_LABELS: Record<MarketType, string> = {
   crypto: 'Crypto',
@@ -82,6 +83,7 @@ function csvCard(source: DataSource, rerender: () => void): HTMLElement {
       'div',
       { class: 'ds-actions' },
       h('span', { class: 'spacer' }),
+      h('button', { class: 'btn small btn-ghost', type: 'button', title: 'Show your own trades from a CSV file as arrows on the chart', onclick: () => (modal?.close(), openTradesImport()) }, 'Import trades'),
       h('button', { class: 'btn small btn-primary', type: 'button', onclick: () => (modal?.close(), openCsvImport()) }, 'Import CSV'),
     ),
   );
