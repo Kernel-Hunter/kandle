@@ -30,7 +30,7 @@ export interface CsvParseResult {
 
 export class CsvError extends Error {}
 
-const TIME_NAMES = ['time', 'date', 'datetime', 'timestamp', 'opentime', 'unix', 'ts', 'day'];
+export const TIME_NAMES = ['time', 'date', 'datetime', 'timestamp', 'opentime', 'unix', 'ts', 'day'];
 const COLUMN_NAMES: Record<'open' | 'high' | 'low' | 'close' | 'volume', string[]> = {
   open: ['open', 'o', 'openprice'],
   high: ['high', 'h', 'highprice'],
@@ -40,7 +40,7 @@ const COLUMN_NAMES: Record<'open' | 'high' | 'low' | 'close' | 'volume', string[
 };
 
 /** "Open Time", "<CLOSE>" and "open_time" all become "opentime" and "close". */
-const normalizeHeader = (h: string) => h.toLowerCase().replace(/[^a-z]/g, '');
+export const normalizeHeader = (h: string) => h.toLowerCase().replace(/[^a-z]/g, '');
 
 /** Splits one line on `delim`, honouring double-quoted fields. */
 export function splitCsvLine(line: string, delim: string): string[] {
@@ -66,7 +66,7 @@ export function splitCsvLine(line: string, delim: string): string[] {
   return out;
 }
 
-function detectDelimiter(line: string): string {
+export function detectDelimiter(line: string): string {
   const counts = [',', ';', '\t'].map((d) => ({ d, n: splitCsvLine(line, d).length }));
   counts.sort((a, b) => b.n - a.n);
   return counts[0].n > 1 ? counts[0].d : ',';
@@ -104,7 +104,7 @@ export function parseTime(text: string): number {
 }
 
 /** Reads a price. A semicolon file may use a decimal comma ("1234,5"). */
-function parseNumber(text: string, decimalComma: boolean): number {
+export function parseNumber(text: string, decimalComma: boolean): number {
   let t = text.trim().replace(/^"|"$/g, '');
   if (!t) return NaN;
   if (decimalComma && /^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');

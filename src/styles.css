@@ -531,13 +531,14 @@ button:disabled {
 }
 
 .btn-primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: #2a72d4;
+  background: #2a72d4;
   color: #fff;
 }
 
 .btn-primary:hover {
-  background: #2a72d4;
+  border-color: #2566c2;
+  background: #2566c2;
 }
 
 /* Shown instead of the app inside a frame (src/main.ts). */

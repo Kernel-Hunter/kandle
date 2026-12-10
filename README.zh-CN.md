@@ -248,6 +248,16 @@ plot(dailyEma, "Daily EMA", color.orange, 2, plot.style_stepline)
 - 策略成交：Kandle 没有 K 线内部的数据，因此假设价格从开盘价先走向离开盘价较近的高点或低点，再走向另一个，最后到收盘价（两者距离相同时先高点）。当一根 K 线同时触及某个出场的止损和止盈时，离开盘价较近的价位成交。这是一个假设，这样的 K 线上真实的交易可能走向相反。
 - 暂不支持：`request.security` 以外的 `request.*` 函数（例如 `request.security_lower_tf` 和 `request.financial`）、绘图对象（`label`、`line`、`box`、`table`）、用户定义类型和枚举、`import`、`matrix` 和 `map`，以及渐变填充。使用其中任何一项都会得到指向对应行的明确“暂不支持”错误。
 
+### 导入你的交易
+
+在 **Data** 对话框的 CSV 卡片中点击 **Import trades** 选择文件，即可把你自己的成交以箭头的形式显示在当前主图的品种上（买入为 K 线下方的蓝色上箭头，卖出为上方的粉色下箭头，和策略回测使用的箭头相同）。文件需要有表头，必须包含 `time` 和 `side`（`buy`、`sell`、`long`、`short`，也可以是 `b`、`s`，不分大小写），可选 `price`、`qty` 和 `label` 列，顺序不限。时间格式与上面的 CSV 导入相同，不带时区的时间按 UTC 处理。箭头按时间对应到 K 线，所以在任何周期上都能对齐：1m 图上每笔交易一个箭头，1H 图上同一小时内的交易每个方向合并为一个箭头。`price` 是箭头指向的位置，缺省时买入指向 K 线最低价、卖出指向最高价；标签显示 `label`，没有则显示 `qty`。每个品种最多 20,000 笔，数据只保存在浏览器本地，刷新后仍在，再次打开 **Import trades** 即可替换或移除。和导入的 CSV 文件一样，它们不包含在 JSON 备份中。详见 [English README](README.md#importing-your-trades)。
+
+```csv
+time,side,price,qty,label
+2024-03-05 14:31:12,buy,64210.5,0.25,breakout
+2024-03-05 15:02:40,sell,64388.0,0.25,take profit
+```
+
 ## 本地运行
 
 需要 Node.js 22.12 或更高版本，以及 pnpm。

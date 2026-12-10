@@ -228,7 +228,7 @@ Keys stay in your browser and only go to that provider's API.
 
 - Live crypto candles from Binance, Coinbase, Bybit, OKX and Kraken public market data, with no key. History loads over REST and updates stream over websockets.
 - US and global stocks, ETFs and forex from Twelve Data, Alpaca or Polygon with your own free API key. See [Data sources](#data-sources).
-- Your own OHLCV data from a CSV file, kept in your browser. See [CSV import](#csv-import).
+- Your own OHLCV data from a CSV file, kept in your browser. See [CSV import](#csv-import). Your own trades from a CSV file can be shown on top as arrows, see [Importing your trades](#importing-your-trades).
 - Symbol search for the chosen source, with Crypto, Stock, ETF, Forex, Index and CSV badges.
 - Timeframes: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Scroll left to load older history.
 - Drag the chart up or down to move it without changing the price scale. Double click the price axis to go back to the automatic range.
@@ -343,6 +343,24 @@ Datasets are saved in this browser's local storage (up to 2.5 MB each and 4 MB i
 <img src="docs/screenshot-csv.png" alt="An imported BTC daily CSV file with a weekly EMA script, and the Import CSV dialog" width="800">
 
 </details>
+
+### Importing your trades
+
+Show your own trades on the chart: click **Import trades** in the CSV card of the **Data** dialog and pick a file. The trades are drawn as arrows on the symbol that is on the main chart (blue up arrows for buys below the bar, pink down arrows for sells above it), the same arrows a strategy backtest uses. Nothing is uploaded.
+
+Trades are matched to bars by their time when the chart draws, so they land on the right bar at any timeframe. On a 1m chart each trade has its own arrow, and on a 1H chart the trades inside one hour share one arrow per side. They are saved in this browser for that symbol and come back when you reload. Open **Import trades** again to replace them with another file or remove them. Like imported CSV files, they are not part of the JSON backup. Like imported CSV files, they are not part of the JSON backup.
+
+```csv
+time,side,price,qty,label
+2024-03-05 14:31:12,buy,64210.5,0.25,breakout
+2024-03-05 15:02:40,sell,64388.0,0.25,take profit
+```
+
+- `time` and `side` are required. `side` is `buy`, `sell`, `long` or `short` (also `b` and `s`), in any case. Time formats are the same as the CSV import above, and a time without a zone is read as UTC, so it lines up with an OHLC file you imported the same way.
+- `price` is where the arrow points. Without it the arrow sits at the bar's low for a buy and its high for a sell.
+- `qty` and `label` are optional. The tag next to the arrow shows the label, or the quantity if there is no label.
+- Column order and case do not matter, and `date` plus `time` columns are joined. Comma, semicolon or tab separated, with a decimal comma allowed in semicolon files.
+- Up to 20,000 trades per symbol. Rows with an unreadable time or a side that is not buy or sell are skipped and counted.
 
 ## Scripts
 
