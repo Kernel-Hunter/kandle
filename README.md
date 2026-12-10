@@ -50,7 +50,7 @@ For Claude Code:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz \
   kandle-mcp
 ```
 
@@ -69,7 +69,7 @@ The code is saved in your browser and in `~/.kandle/bridge-token`, so you only p
 
 <br>
 
-Download [kandle-mcp-0.13.2.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.mcpb) and open it to install the server.
+Download [kandle-mcp-0.14.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.mcpb) and open it to install the server.
 
 </details>
 
@@ -83,7 +83,7 @@ In `~/.codex/config.toml`:
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
 ```
 
 </details>
@@ -100,7 +100,7 @@ In `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project) for Cursor, and `~/
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
     }
   }
 }
