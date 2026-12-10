@@ -52,7 +52,7 @@ Für Claude Code:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz \
   kandle-mcp
 ```
 
@@ -66,14 +66,14 @@ Weitere Agenten stehen weiter unten. Frag danach zum Beispiel: „Markiere das l
 
 Der Code wird in deinem Browser und in `~/.kandle/bridge-token` gespeichert, du koppelst also nur einmal. Das funktioniert mit der [gehosteten App](https://kernel-hunter.github.io/kandle/) und mit einer Kopie, die du selbst betreibst. Bei der gehosteten App fragt dein Browser womöglich, ob die Seite auf Geräte in deinem lokalen Netzwerk zugreifen darf; erlaube das, damit die Seite mit `kandle-mcp` auf `127.0.0.1` sprechen kann.
 
-**Claude Desktop:** Lade [kandle-mcp-0.13.2.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.mcpb) herunter und öffne die Datei, um den Server zu installieren.
+**Claude Desktop:** Lade [kandle-mcp-0.14.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.mcpb) herunter und öffne die Datei, um den Server zu installieren.
 
 **Codex:** In `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor und Gemini CLI:** In `~/.cursor/mcp.json` (oder `.cursor/mcp.json` in einem Projekt) für Cursor und in `~/.gemini/settings.json` für Gemini CLI:
@@ -83,7 +83,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.13.2/kandle-mcp-0.13.2.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
     }
   }
 }
