@@ -52,7 +52,7 @@ Claude Code의 경우:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz \
   kandle-mcp
 ```
 
@@ -68,7 +68,7 @@ claude mcp add kandle -- npx -y \
 
 **Claude Desktop**
 
-[kandle-mcp-0.14.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.mcpb)를 내려받아 열면 서버가 설치됩니다.
+[kandle-mcp-0.15.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.mcpb)를 내려받아 열면 서버가 설치됩니다.
 
 **Codex**
 
@@ -77,7 +77,7 @@ claude mcp add kandle -- npx -y \
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor와 Gemini CLI**
@@ -89,7 +89,7 @@ Cursor는 `~/.cursor/mcp.json`(또는 프로젝트의 `.cursor/mcp.json`), Gemin
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
     }
   }
 }

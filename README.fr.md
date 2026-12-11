@@ -52,7 +52,7 @@ Pour Claude Code :
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz \
   kandle-mcp
 ```
 
@@ -68,7 +68,7 @@ Le code est enregistré dans votre navigateur et dans `~/.kandle/bridge-token`, 
 
 **Claude Desktop**
 
-Téléchargez [kandle-mcp-0.14.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.mcpb) et ouvrez-le pour installer le serveur.
+Téléchargez [kandle-mcp-0.15.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.mcpb) et ouvrez-le pour installer le serveur.
 
 **Codex**
 
@@ -77,7 +77,7 @@ Dans `~/.codex/config.toml` :
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor et Gemini CLI**
@@ -89,7 +89,7 @@ Dans `~/.cursor/mcp.json` (ou `.cursor/mcp.json` dans un projet) pour Cursor, et
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
     }
   }
 }

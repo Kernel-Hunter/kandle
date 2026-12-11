@@ -52,7 +52,7 @@
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz \
   kandle-mcp
 ```
 
@@ -68,7 +68,7 @@ claude mcp add kandle -- npx -y \
 
 **Claude Desktop**
 
-نزّل [kandle-mcp-0.14.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.mcpb) وافتحه لتثبيت الخادم.
+نزّل [kandle-mcp-0.15.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.mcpb) وافتحه لتثبيت الخادم.
 
 **Codex**
 
@@ -77,7 +77,7 @@ claude mcp add kandle -- npx -y \
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor وGemini CLI**
@@ -89,7 +89,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
     }
   }
 }
