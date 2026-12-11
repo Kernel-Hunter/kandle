@@ -52,7 +52,7 @@ Para Claude Code:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz \
   kandle-mcp
 ```
 
@@ -66,14 +66,14 @@ Los demás agentes están más abajo. Después pide algo como “marca el últim
 
 El código se guarda en tu navegador y en `~/.kandle/bridge-token`, así que solo tienes que emparejar una vez. Funciona con la [app alojada](https://kernel-hunter.github.io/kandle/) y con una copia que ejecutes tú mismo. Con la app alojada, tu navegador puede preguntar si la página puede acceder a dispositivos de tu red local; permítelo para que la página pueda comunicarse con `kandle-mcp` en `127.0.0.1`.
 
-**Claude Desktop.** Descarga [kandle-mcp-0.14.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.mcpb) y ábrelo para instalar el servidor.
+**Claude Desktop.** Descarga [kandle-mcp-0.15.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.mcpb) y ábrelo para instalar el servidor.
 
 **Codex.** En `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor y Gemini CLI.** En `~/.cursor/mcp.json` (o `.cursor/mcp.json` en un proyecto) para Cursor, y en `~/.gemini/settings.json` para Gemini CLI:
@@ -83,7 +83,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.14.0/kandle-mcp-0.14.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
     }
   }
 }
