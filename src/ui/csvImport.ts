@@ -10,7 +10,7 @@ import { h } from './dom';
 import { createModal, type Modal } from './modal';
 
 /** Files larger than this are refused before reading; they could not be stored anyway. */
-const MAX_FILE_BYTES = 40_000_000;
+const MAX_FILE_BYTES = 150_000_000;
 
 export const CSV_ICON =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3 3 3-3"/></svg>';
@@ -83,6 +83,10 @@ function ensureModal(): Modal {
     try {
       const text = await file.text();
       if (mySeq !== seq) return;
+      setSummary('Parsing...', 'info');
+      // Let the message paint: a year of minute bars takes about a second to parse.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (mySeq !== seq) return;
       parsed = parseCsv(text);
       setSummary(describeParse(parsed), 'ok');
       importBtn.disabled = false;
@@ -92,14 +96,18 @@ function ensureModal(): Modal {
     }
   };
 
-  const save = () => {
-    if (!parsed) return;
+  const save = async () => {
+    if (!parsed || importBtn.disabled) return;
+    const mySeq = seq;
+    importBtn.disabled = true;
+    setSummary('Saving...', 'info');
     try {
-      const dataset = csvStore().save(nameInput.value, parsed);
+      const dataset = await csvStore().save(nameInput.value, parsed);
       m.close();
       onImported?.(CSV_SOURCE_ID, datasetMeta(dataset));
     } catch (error) {
       setSummary(error instanceof Error ? error.message : String(error), 'error');
+      if (mySeq === seq) importBtn.disabled = false;
     }
   };
 
@@ -113,10 +121,10 @@ function ensureModal(): Modal {
   nameInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !importBtn.disabled) {
       e.preventDefault();
-      save();
+      void save();
     }
   });
-  importBtn.addEventListener('click', save);
+  importBtn.addEventListener('click', () => void save());
 
   m.body.append(
     h(

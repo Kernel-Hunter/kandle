@@ -3,7 +3,12 @@ import {
   CsvError,
   CsvSource,
   CsvStore,
+  LOCAL_MAX_DATASET_CHARS,
+  LocalBlobStore,
+  MAX_DATASET_BARS,
   MAX_DATASET_CHARS,
+  MemoryBlobStore,
+  type BlobStore,
   datasetTimeframes,
   detectTimeframe,
   medianSpacing,
@@ -153,31 +158,112 @@ describe('CSV storage and source', () => {
     let changes = 0;
     store.onChange(() => changes++);
     const parsed = parseCsv(dailyCsv(30));
-    const d = store.save('  My BTC daily ', parsed);
+    const d = await store.save('  My BTC daily ', parsed);
     expect(d).toMatchObject({ symbol: 'MY-BTC-DAILY', name: 'My BTC daily', timeframe: '1D', bars: 30, first: D0, last: D0 + 29 * DAY });
-    expect(store.save('My BTC daily', parsed).symbol).toBe('MY-BTC-DAILY-2');
+    expect((await store.save('My BTC daily', parsed)).symbol).toBe('MY-BTC-DAILY-2');
     // A new store on the same storage, as after a reload.
     const again = new CsvStore(storage);
     expect(again.list().map((x) => x.symbol)).toEqual(['MY-BTC-DAILY', 'MY-BTC-DAILY-2']);
-    expect(again.candles('MY-BTC-DAILY')).toEqual(parsed.candles);
+    expect(await again.candles('MY-BTC-DAILY')).toEqual(parsed.candles);
     expect(again.remove('MY-BTC-DAILY')).toBe(true);
     expect(again.list()).toHaveLength(1);
-    expect(() => again.candles('MY-BTC-DAILY')).toThrow(/no longer in this browser/);
+    await expect(again.candles('MY-BTC-DAILY')).rejects.toThrow(/no longer in this browser/);
     expect(changes).toBe(2);
   });
 
-  it('refuses data that is too big for browser storage', () => {
+  it('refuses data that is too big for local storage, the fallback without IndexedDB', async () => {
     const store = new CsvStore(new MemoryStorage());
     const parsed = parseCsv(dailyCsv(3));
     const many = Array.from({ length: 120_000 }, (_, i) => ({ time: D0 + i * 60_000, open: 12345.678901, high: 12346.678901, low: 12344.678901, close: 12345.123456, volume: 98765.4321 }));
-    expect(() => store.save('Big', { ...parsed, candles: many })).toThrow(/more than the 2\.5 MB a dataset can use/);
-    expect(() => store.save(' ', parsed)).toThrow('Give the dataset a name.');
-    expect(MAX_DATASET_CHARS).toBeGreaterThan(1_000_000);
+    await expect(store.save('Big', { ...parsed, candles: many })).rejects.toThrow(/more than the 2\.5 MB a dataset can use/);
+    await expect(store.save(' ', parsed)).rejects.toThrow('Give the dataset a name.');
+    expect(LOCAL_MAX_DATASET_CHARS).toBe(2_500_000);
+    expect(MAX_DATASET_CHARS).toBeGreaterThan(100_000_000);
+  });
+
+  it('keeps a year of 1 minute bars in a blob store with a higher limit', async () => {
+    const bars = 525_600;
+    const candles = Array.from({ length: bars }, (_, i) => ({ time: D0 + i * 60_000, open: 12345.678901, high: 12346.678901, low: 12344.678901, close: 12345.123456, volume: 98765.4321 }));
+    const parsed = { ...parseCsv(dailyCsv(3)), candles, timeframe: '1m' as const };
+    const storage = new MemoryStorage();
+    const blobs = new MemoryBlobStore();
+    const store = new CsvStore(storage, blobs);
+    const d = await store.save('BTC 1m', parsed);
+    expect(d).toMatchObject({ bars, timeframe: '1m' });
+    expect(d.chars).toBeGreaterThan(14_000_000);
+    // Only the dataset list is in local storage; the bars are not.
+    expect(storage.getItem('kandle:csv:index')!.length).toBeLessThan(1000);
+    expect(storage.getItem('kandle:csv:data:BTC-1M')).toBeNull();
+    const again = new CsvStore(storage, blobs);
+    const loaded = await again.candles('BTC-1M');
+    expect(loaded).toHaveLength(bars);
+    expect(loaded[bars - 1]).toEqual(candles[bars - 1]);
+    const source = new CsvSource(() => again);
+    const latest = await source.fetchCandles('BTC-1M', '1m', { limit: 500 });
+    expect(latest).toHaveLength(500);
+    const older = await source.fetchCandles('BTC-1M', '1m', { before: latest[0].time, limit: 500 });
+    expect(older[older.length - 1].time).toBe(latest[0].time - 60_000);
+    const hourly = await source.fetchCandles('BTC-1M', '1h', { limit: 24 });
+    expect(hourly).toHaveLength(24);
+    expect(hourly[0].volume).toBeCloseTo(98765.4321 * 60, 3);
+  });
+
+  it('refuses more bars than a dataset can have and more data than all datasets can hold', async () => {
+    const parsed = parseCsv(dailyCsv(3));
+    const store = new CsvStore(new MemoryStorage(), new MemoryBlobStore());
+    const tooMany = { ...parsed, candles: new Array(MAX_DATASET_BARS + 1).fill(parsed.candles[0]) };
+    await expect(store.save('Huge', tooMany)).rejects.toThrow(/2,000,001 bars, more than the 2,000,000/);
+    const tiny: BlobStore = Object.assign(new LocalBlobStore(new MemoryStorage()), { maxTotalChars: 200 });
+    const small = new CsvStore(new MemoryStorage(), tiny);
+    await small.save('One', parsed);
+    await expect(small.save('Two', parsed)).rejects.toThrow(/Delete a dataset first/);
+  });
+
+  it('says so when the browser has no room, and keeps nothing half saved', async () => {
+    const parsed = parseCsv(dailyCsv(30));
+    const storage = new MemoryStorage();
+    const base = new MemoryBlobStore();
+    const quota = Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' });
+    const full: BlobStore = { ...base, kind: 'indexeddb', maxDatasetChars: base.maxDatasetChars, maxTotalChars: base.maxTotalChars, get: (k) => base.get(k), set: () => Promise.reject(quota), delete: (k) => base.delete(k) };
+    const store = new CsvStore(storage, full);
+    await expect(store.save('Data', parsed)).rejects.toThrow(/Browser storage is full: this data needs 0\.\d MB/);
+    expect(store.list()).toEqual([]);
+    const low: BlobStore = { ...full, set: (k, v) => base.set(k, v), freeBytes: async () => 100 };
+    await expect(new CsvStore(storage, low).save('Data', parsed)).rejects.toThrow(/has 0\.0 MB free/);
+    const broken: BlobStore = { ...full, set: () => Promise.reject(new Error('disk on fire')) };
+    await expect(new CsvStore(storage, broken).save('Data', parsed)).rejects.toThrow(/Could not save the data in this browser \(disk on fire\)/);
+  });
+
+  it('moves datasets saved by 0.14 and older from local storage to the blob store', async () => {
+    const parsed = parseCsv(dailyCsv(30));
+    const storage = new MemoryStorage();
+    // What 0.14 wrote: everything in local storage.
+    const old = new CsvStore(storage);
+    await old.save('Old', parsed);
+    const index = JSON.parse(storage.getItem('kandle:csv:index')!);
+    delete index[0].chars;
+    storage.setItem('kandle:csv:index', JSON.stringify(index));
+    expect(storage.getItem('kandle:csv:data:OLD')).not.toBeNull();
+
+    const blobs = new MemoryBlobStore();
+    Object.assign(blobs, { kind: 'indexeddb' });
+    const store = new CsvStore(storage, blobs);
+    // Readable straight away, before it moves.
+    expect(await store.candles('OLD')).toEqual(parsed.candles);
+    await store.migrate();
+    expect(storage.getItem('kandle:csv:data:OLD')).toBeNull();
+    expect(await blobs.get('kandle:csv:data:OLD')).not.toBeNull();
+    expect(store.get('OLD')!.chars).toBeGreaterThan(100);
+    expect(await new CsvStore(storage, blobs).candles('OLD')).toEqual(parsed.candles);
+    // Deleting clears the bars from both places.
+    expect(store.remove('OLD')).toBe(true);
+    await store.save('Next', parsed);
+    expect(await blobs.get('kandle:csv:data:OLD')).toBeNull();
   });
 
   it('serves bars by page and in longer timeframes, never shorter ones', async () => {
     const store = new CsvStore(new MemoryStorage());
-    const d = store.save('Data', parseCsv(dailyCsv(30)));
+    const d = await store.save('Data', parseCsv(dailyCsv(30)));
     const source = new CsvSource(() => store);
     expect(await source.listSymbols()).toEqual([{ symbol: 'DATA', base: 'Data', quote: '', name: 'Data', pricePrecision: 2, volumePrecision: 0 }]);
     expect(source.timeframesFor('DATA')).toEqual(['1D', '1W']);
@@ -201,7 +287,7 @@ describe('CSV storage and source', () => {
     const source = new CsvSource(() => store);
     const storage = new MemoryStorage();
     expect(await loadSymbols(source, storage)).toEqual([]);
-    store.save('Later', parseCsv(dailyCsv(3)));
+    await store.save('Later', parseCsv(dailyCsv(3)));
     expect((await loadSymbols(source, storage)).map((s) => s.symbol)).toEqual(['LATER']);
   });
 

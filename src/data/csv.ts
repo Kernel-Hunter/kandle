@@ -6,7 +6,7 @@
 import { APP } from '../config';
 import { TIMEFRAMES, canResample, getTimeframe, resampleCandles, type TimeframeId } from './timeframes';
 import type { Candle, DataSource, FetchCandlesOptions, MarketType, SubscribeOptions, SymbolMeta } from './types';
-import { browserStorage, type KeyValueStorage } from '../store/layout';
+import { MemoryStorage, browserStorage, type KeyValueStorage } from '../store/layout';
 
 export const CSV_SOURCE_ID = 'csv';
 
@@ -256,14 +256,126 @@ export interface CsvDataset {
   pricePrecision: number;
   volumePrecision: number;
   importedAt: number;
+  /** Characters of encoded bars, so the total in use is known without reading them. */
+  chars?: number;
 }
 
-/** Imported data must fit in local storage next to the layout. */
-export const MAX_DATASET_CHARS = 2_500_000;
-export const MAX_TOTAL_CHARS = 4_000_000;
+/**
+ * Where the bars of a dataset are kept. The dataset list stays in local storage, but the bars
+ * go to IndexedDB, which allows far more than local storage's few megabytes per origin.
+ */
+export interface BlobStore {
+  readonly kind: 'indexeddb' | 'local' | 'memory';
+  /** Most characters of encoded bars one dataset can use. */
+  readonly maxDatasetChars: number;
+  /** Most characters of encoded bars all datasets can use together. */
+  readonly maxTotalChars: number;
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
+  /** Bytes the browser says are still free, or null when it does not say. */
+  freeBytes?(): Promise<number | null>;
+}
+
+/** Datasets in local storage (the limits of 0.14 and older), used where IndexedDB is missing. */
+export const LOCAL_MAX_DATASET_CHARS = 2_500_000;
+export const LOCAL_MAX_TOTAL_CHARS = 4_000_000;
+/** Datasets in IndexedDB: about 2 million bars each (nearly 4 years of 1 minute bars). */
+export const MAX_DATASET_BARS = 2_000_000;
+export const MAX_DATASET_CHARS = 120_000_000;
+export const MAX_TOTAL_CHARS = 500_000_000;
 
 const INDEX_KEY = `${APP.id}:csv:index`;
 const dataKey = (symbol: string) => `${APP.id}:csv:data:${symbol}`;
+
+/** Keeps bars in a key value storage; what 0.14 and older did. */
+export class LocalBlobStore implements BlobStore {
+  readonly kind: 'local' | 'memory';
+  readonly maxDatasetChars: number;
+  readonly maxTotalChars: number;
+  constructor(
+    private readonly storage: KeyValueStorage,
+    limits: { dataset: number; total: number; kind?: 'local' | 'memory' } = { dataset: LOCAL_MAX_DATASET_CHARS, total: LOCAL_MAX_TOTAL_CHARS },
+  ) {
+    this.maxDatasetChars = limits.dataset;
+    this.maxTotalChars = limits.total;
+    this.kind = limits.kind ?? 'local';
+  }
+  async get(key: string): Promise<string | null> {
+    return this.storage.getItem(key);
+  }
+  async set(key: string, value: string): Promise<void> {
+    this.storage.setItem(key, value);
+  }
+  async delete(key: string): Promise<void> {
+    this.storage.removeItem(key);
+  }
+}
+
+/** Keeps bars in memory only, with the IndexedDB limits. Used in embeds and tests. */
+export class MemoryBlobStore extends LocalBlobStore {
+  constructor() {
+    super(new MemoryStorage(), { dataset: MAX_DATASET_CHARS, total: MAX_TOTAL_CHARS, kind: 'memory' });
+  }
+}
+
+const DB_NAME = `${APP.id}-data`;
+const DB_STORE = 'datasets';
+
+/** Bars in one IndexedDB object store. Rejects with the browser's error, such as QuotaExceededError. */
+export class IndexedDbBlobStore implements BlobStore {
+  readonly kind = 'indexeddb';
+  readonly maxDatasetChars = MAX_DATASET_CHARS;
+  readonly maxTotalChars = MAX_TOTAL_CHARS;
+  private db: Promise<IDBDatabase> | null = null;
+
+  constructor(private readonly factory: IDBFactory = indexedDB) {}
+
+  private open(): Promise<IDBDatabase> {
+    this.db ??= new Promise<IDBDatabase>((resolve, reject) => {
+      const req = this.factory.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error('Could not open browser storage.'));
+      req.onblocked = () => reject(new Error('Browser storage is blocked by another tab.'));
+    });
+    this.db.catch(() => (this.db = null));
+    return this.db;
+  }
+
+  private async run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    const db = await this.open();
+    return new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, mode);
+      const req = fn(tx.objectStore(DB_STORE));
+      let result: T;
+      req.onsuccess = () => (result = req.result);
+      // A write counts as done when the transaction commits, which is when quota errors show up.
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error ?? req.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Browser storage refused the data.'));
+    });
+  }
+
+  async get(key: string): Promise<string | null> {
+    const v = await this.run('readonly', (s) => s.get(key));
+    return typeof v === 'string' ? v : null;
+  }
+  async set(key: string, value: string): Promise<void> {
+    await this.run('readwrite', (s) => s.put(value, key));
+  }
+  async delete(key: string): Promise<void> {
+    await this.run('readwrite', (s) => s.delete(key));
+  }
+  async freeBytes(): Promise<number | null> {
+    try {
+      const e = await navigator.storage?.estimate?.();
+      return e?.quota !== undefined && e.usage !== undefined ? Math.max(0, e.quota - e.usage) : null;
+    } catch {
+      return null;
+    }
+  }
+}
 
 /** Bars stored as columns, with each time as the gap from the previous one, to save space. */
 function encode(candles: readonly Candle[]): string {
@@ -300,12 +412,20 @@ export function symbolForName(name: string, taken: readonly string[]): string {
   return symbol;
 }
 
-/** Imported datasets in local storage. */
+const mbText = (chars: number) => (chars / 1_000_000).toFixed(1);
+
+/** Datasets kept in this browser: the list in local storage, the bars in IndexedDB. */
 export class CsvStore {
   private readonly listeners = new Set<() => void>();
+  /** Decoded bars of the datasets used last. Each 500,000 bars take about 40 MB, so few are kept. */
   private cache = new Map<string, Candle[]>();
+  private loading = new Map<string, Promise<Candle[]>>();
+  private pending: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly storage: KeyValueStorage) {}
+  constructor(
+    private readonly storage: KeyValueStorage,
+    private readonly blobs: BlobStore = new LocalBlobStore(storage),
+  ) {}
 
   onChange(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -324,29 +444,86 @@ export class CsvStore {
     return this.list().find((d) => d.symbol === symbol);
   }
 
-  candles(symbol: string): Candle[] {
+  /** The bars of a dataset. Reads them from the browser the first time. */
+  candles(symbol: string): Promise<Candle[]> {
     const hit = this.cache.get(symbol);
-    if (hit) return hit;
-    const raw = this.storage.getItem(dataKey(symbol));
+    if (hit) {
+      this.remember(symbol, hit);
+      return Promise.resolve(hit);
+    }
+    let load = this.loading.get(symbol);
+    if (!load) {
+      load = this.read(symbol).finally(() => this.loading.delete(symbol));
+      this.loading.set(symbol, load);
+    }
+    return load;
+  }
+
+  private remember(symbol: string, candles: Candle[]): void {
+    this.cache.delete(symbol);
+    this.cache.set(symbol, candles);
+    while (this.cache.size > 2) this.cache.delete(this.cache.keys().next().value!);
+  }
+
+  private async read(symbol: string): Promise<Candle[]> {
+    const key = dataKey(symbol);
+    let raw: string | null;
+    try {
+      raw = await this.blobs.get(key);
+    } catch (error) {
+      throw new CsvError(`Could not read the imported dataset ${symbol} from browser storage${errorDetail(error)}.`);
+    }
+    // Datasets imported before 0.15 sit in local storage; they move over on first use.
+    if (raw === null && this.blobs.kind !== 'local') raw = this.storage.getItem(key);
     if (!raw) throw new CsvError(`The imported dataset ${symbol} is no longer in this browser.`);
     const candles = decode(raw);
-    this.cache.set(symbol, candles);
+    this.remember(symbol, candles);
+    void this.moveFromLocal(symbol, raw);
     return candles;
   }
 
-  /** Saves parsed data under `name`. Throws a CsvError when it is too big for the browser. */
-  save(name: string, parsed: CsvParseResult): CsvDataset {
+  /** Copies a dataset still in local storage to the blob store, then frees the local copy. */
+  private async moveFromLocal(symbol: string, raw?: string): Promise<void> {
+    if (this.blobs.kind === 'local') return;
+    const key = dataKey(symbol);
+    const text = this.storage.getItem(key) ?? raw;
+    if (!text || this.storage.getItem(key) === null) return;
+    try {
+      await this.blobs.set(key, text);
+      if ((await this.blobs.get(key)) !== text) return;
+      const index = this.list().map((d) => (d.symbol === symbol ? { ...d, chars: text.length } : d));
+      this.storage.setItem(INDEX_KEY, JSON.stringify(index));
+      this.storage.removeItem(key);
+    } catch {
+      // The local copy stays and keeps working.
+    }
+  }
+
+  /** Moves every dataset kept in local storage by an older version to the blob store. */
+  async migrate(): Promise<void> {
+    for (const d of this.list()) await this.moveFromLocal(d.symbol);
+  }
+
+  /** Saves parsed data under `name`. Rejects with a CsvError when it is too big for the browser. */
+  async save(name: string, parsed: CsvParseResult): Promise<CsvDataset> {
     const trimmed = name.trim().slice(0, 60);
     if (!trimmed) throw new CsvError('Give the dataset a name.');
+    if (parsed.candles.length > MAX_DATASET_BARS) {
+      throw new CsvError(`This data has ${parsed.candles.length.toLocaleString('en-US')} bars, more than the ${MAX_DATASET_BARS.toLocaleString('en-US')} a dataset can have. Import fewer bars or a higher timeframe.`);
+    }
+    await this.pending;
     const index = this.list();
     const encoded = encode(parsed.candles);
-    const mb = (chars: number) => (chars / 1_000_000).toFixed(1);
-    if (encoded.length > MAX_DATASET_CHARS) {
-      throw new CsvError(`This data needs ${mb(encoded.length)} MB, more than the ${mb(MAX_DATASET_CHARS)} MB a dataset can use in browser storage. Import fewer bars or a higher timeframe.`);
+    if (encoded.length > this.blobs.maxDatasetChars) {
+      throw new CsvError(`This data needs ${mbText(encoded.length)} MB, more than the ${mbText(this.blobs.maxDatasetChars)} MB a dataset can use in browser storage. Import fewer bars or a higher timeframe.`);
     }
-    const used = index.reduce((sum, d) => sum + (this.storage.getItem(dataKey(d.symbol))?.length ?? 0), 0);
-    if (used + encoded.length > MAX_TOTAL_CHARS) {
-      throw new CsvError(`Imported datasets would use ${mb(used + encoded.length)} MB, more than the ${mb(MAX_TOTAL_CHARS)} MB kept in browser storage. Delete a dataset first.`);
+    const used = index.reduce((sum, d) => sum + (d.chars ?? this.storage.getItem(dataKey(d.symbol))?.length ?? 0), 0);
+    if (used + encoded.length > this.blobs.maxTotalChars) {
+      throw new CsvError(`Imported datasets would use ${mbText(used + encoded.length)} MB, more than the ${mbText(this.blobs.maxTotalChars)} MB kept in browser storage. Delete a dataset first.`);
+    }
+    const free = await this.blobs.freeBytes?.();
+    if (free != null && free < encoded.length * 1.1) {
+      throw new CsvError(`Browser storage has ${mbText(free)} MB free and this data needs ${mbText(encoded.length)} MB. Free up disk space, delete a dataset or import fewer bars.`);
     }
     const c = parsed.candles;
     const dataset: CsvDataset = {
@@ -359,15 +536,20 @@ export class CsvStore {
       pricePrecision: parsed.pricePrecision,
       volumePrecision: parsed.volumePrecision,
       importedAt: Date.now(),
+      chars: encoded.length,
     };
     try {
-      this.storage.setItem(dataKey(dataset.symbol), encoded);
+      await this.blobs.set(dataKey(dataset.symbol), encoded);
       this.storage.setItem(INDEX_KEY, JSON.stringify([...index, dataset]));
-    } catch {
-      this.storage.removeItem(dataKey(dataset.symbol));
-      throw new CsvError('Browser storage is full. Delete a dataset or import fewer bars.');
+    } catch (error) {
+      await this.blobs.delete(dataKey(dataset.symbol)).catch(() => undefined);
+      throw new CsvError(
+        isQuotaError(error)
+          ? `Browser storage is full: this data needs ${mbText(encoded.length)} MB. Free up disk space, delete a dataset or import fewer bars.`
+          : `Could not save the data in this browser${errorDetail(error)}. Delete a dataset or import fewer bars.`,
+      );
     }
-    this.cache.set(dataset.symbol, [...c]);
+    this.remember(dataset.symbol, [...c]);
     this.changed();
     return dataset;
   }
@@ -377,6 +559,7 @@ export class CsvStore {
     if (!index.some((d) => d.symbol === symbol)) return false;
     this.storage.removeItem(dataKey(symbol));
     this.storage.setItem(INDEX_KEY, JSON.stringify(index.filter((d) => d.symbol !== symbol)));
+    this.pending = this.pending.then(() => this.blobs.delete(dataKey(symbol))).catch(() => undefined);
     this.cache.delete(symbol);
     this.changed();
     return true;
@@ -387,11 +570,31 @@ export class CsvStore {
   }
 }
 
+function isQuotaError(error: unknown): boolean {
+  const e = error as { name?: string; code?: number } | null;
+  return e?.name === 'QuotaExceededError' || e?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e?.code === 22;
+}
+
+function errorDetail(error: unknown): string {
+  const message = error instanceof Error && error.message ? error.message : '';
+  return message ? ` (${message})` : '';
+}
+
 let shared: CsvStore | null = null;
 
-/** The app-wide dataset store, backed by localStorage when the browser allows it. */
+/** The app-wide dataset store: the list in localStorage, the bars in IndexedDB when the browser has it. */
 export function csvStore(): CsvStore {
-  shared ??= new CsvStore(browserStorage());
+  if (!shared) {
+    const storage = browserStorage();
+    let blobs: BlobStore | undefined;
+    try {
+      if (typeof indexedDB !== 'undefined' && !(storage instanceof MemoryStorage)) blobs = new IndexedDbBlobStore();
+    } catch {
+      blobs = undefined;
+    }
+    shared = new CsvStore(storage, blobs);
+    void shared.migrate().catch(() => undefined);
+  }
   return shared;
 }
 
@@ -420,7 +623,18 @@ export class CsvSource implements DataSource {
   readonly local = true;
   readonly note = 'Your own data, imported from CSV files and kept in this browser. It does not update.';
 
+  private resampledBars: { source: Candle[]; timeframe: TimeframeId; bars: Candle[] } | null = null;
+
   constructor(private readonly store: () => CsvStore = csvStore) {}
+
+  /** Combining 500,000 bars takes a moment, so the last result is kept while the chart pages back. */
+  private resampled(all: Candle[], timeframe: TimeframeId): Candle[] {
+    const hit = this.resampledBars;
+    if (hit && hit.source === all && hit.timeframe === timeframe) return hit.bars;
+    const bars = resampleCandles(all, timeframe);
+    this.resampledBars = { source: all, timeframe, bars };
+    return bars;
+  }
 
   async listSymbols(): Promise<SymbolMeta[]> {
     return this.store().list().map(datasetMeta);
@@ -442,13 +656,20 @@ export class CsvSource implements DataSource {
     if (!canResample(d.timeframe, timeframe)) {
       throw new Error(`${d.name} has ${getTimeframe(d.timeframe)!.label} bars, so it can be shown in ${datasetTimeframes(d).map((t) => getTimeframe(t)!.label).join(', ')}`);
     }
-    const all = this.store().candles(symbol);
-    const bars = timeframe === d.timeframe ? all : resampleCandles(all, timeframe);
+    const all = await this.store().candles(symbol);
+    const bars = timeframe === d.timeframe ? all : this.resampled(all, timeframe);
     let end = bars.length;
     if (options.before !== undefined) {
+      // First bar at or after `before`, by bisection: a minute chart can have 500,000 bars.
       const before = options.before;
-      end = bars.findIndex((c) => c.time >= before);
-      if (end < 0) end = bars.length;
+      let lo = 0;
+      let hi = bars.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (bars[mid].time < before) lo = mid + 1;
+        else hi = mid;
+      }
+      end = lo;
     }
     const limit = Math.max(1, options.limit ?? 500);
     return bars.slice(Math.max(0, end - limit), end).map((c) => ({ ...c }));
