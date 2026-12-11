@@ -248,7 +248,7 @@ Os símbolos aceitos, os timeframes, os inputs e as demais opções de `request.
 
 Carregue seus próprios dados OHLCV: clique em **Import CSV** na busca de símbolos ou no cartão CSV da caixa **Data** e escolha um arquivo, ou solte um arquivo sobre o gráfico. O Kandle o lê no seu navegador e mostra o que encontrou, você dá um nome ao conjunto de dados, e ele abre no gráfico. Nada é enviado.
 
-Os conjuntos de dados são salvos no armazenamento local deste navegador (até 2,5 MB cada e 4 MB no total, cerca de 40.000 barras por conjunto de dados). Os dados nunca se atualizam, então alertas em um gráfico de CSV nunca disparam. Os formatos aceitos estão em [CSV import](README.md#csv-import), no README em inglês.
+Os conjuntos de dados são salvos no IndexedDB deste navegador (até 2 milhões de barras cada e cerca de 500 MB no total, então um ano de barras de 1 minuto, cerca de 525.000, cabe). Os dados nunca se atualizam, então alertas em um gráfico de CSV nunca disparam. Os formatos aceitos estão em [CSV import](README.md#csv-import), no README em inglês.
 
 ## Limitações
 

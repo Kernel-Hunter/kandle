@@ -246,7 +246,7 @@ La syntaxe complète, les fonctions intégrées et ce qui n'est pas encore pris 
 
 ## Import CSV
 
-Chargez vos propres données OHLCV : cliquez sur **Import CSV** dans la recherche de symboles ou dans la carte CSV de la boîte de dialogue **Data** et choisissez un fichier, ou déposez un fichier sur le graphique. Kandle le lit dans votre navigateur et affiche ce qu'il a trouvé, vous donnez un nom au jeu de données, et il s'ouvre sur le graphique. Rien n'est envoyé. Les jeux de données sont enregistrés dans le stockage local de ce navigateur (jusqu'à 2,5 Mo chacun et 4 Mo au total, environ 40 000 barres par jeu de données). Les données ne sont jamais mises à jour, donc les alertes sur un graphique CSV ne se déclenchent jamais. Les formats de fichier acceptés sont décrits dans [Import CSV](README.md#csv-import) du README en anglais.
+Chargez vos propres données OHLCV : cliquez sur **Import CSV** dans la recherche de symboles ou dans la carte CSV de la boîte de dialogue **Data** et choisissez un fichier, ou déposez un fichier sur le graphique. Kandle le lit dans votre navigateur et affiche ce qu'il a trouvé, vous donnez un nom au jeu de données, et il s'ouvre sur le graphique. Rien n'est envoyé. Les jeux de données sont enregistrés dans l'IndexedDB de ce navigateur (jusqu'à 2 millions de barres chacun et environ 500 Mo au total, donc une année de barres d'une minute, environ 525 000, tient). Les données ne sont jamais mises à jour, donc les alertes sur un graphique CSV ne se déclenchent jamais. Les formats de fichier acceptés sont décrits dans [Import CSV](README.md#csv-import) du README en anglais.
 
 ## Limitations
 

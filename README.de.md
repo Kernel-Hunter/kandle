@@ -240,7 +240,7 @@ Mehr dazu steht in [Other symbols and timeframes](README.md#other-symbols-and-ti
 
 Lade deine eigenen OHLCV-Daten: Klicke in der Symbolsuche oder auf der CSV-Karte im **Data**-Dialog auf **Import CSV** und wähle eine Datei, oder ziehe eine Datei auf den Chart. Kandle liest sie in deinem Browser und zeigt, was es gefunden hat, du gibst dem Datensatz einen Namen, und er öffnet sich im Chart. Es wird nichts hochgeladen.
 
-Datensätze werden im lokalen Speicher dieses Browsers abgelegt (bis zu 2,5 MB pro Datensatz und 4 MB insgesamt, etwa 40.000 Bars pro Datensatz). Die Daten werden nie aktualisiert, daher lösen Alerts auf einem CSV-Chart nie aus. Akzeptierte Formate stehen in [CSV import](README.md#csv-import).
+Datensätze werden in der IndexedDB dieses Browsers abgelegt (bis zu 2 Millionen Bars pro Datensatz und etwa 500 MB insgesamt, ein Jahr 1-Minuten-Bars mit rund 525.000 Bars passt also hinein). Die Daten werden nie aktualisiert, daher lösen Alerts auf einem CSV-Chart nie aus. Akzeptierte Formate stehen in [CSV import](README.md#csv-import).
 
 ## Einschränkungen
 
