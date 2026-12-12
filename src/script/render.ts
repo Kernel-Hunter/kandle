@@ -4,7 +4,7 @@
  */
 import { registerIndicator, type Chart, type IndicatorCreate, type IndicatorDrawParams, type IndicatorTooltipData, type KLineData } from 'klinecharts';
 import type { RunResult, ScriptEngine, SymbolContext } from './engine';
-import type { LineStyle, PlotOutput, ShapeOutput } from './outputs';
+import type { CandleOutput, LineStyle, PlotOutput, ShapeOutput } from './outputs';
 import { BUY_COLOR, SELL_COLOR, drawMarkers, type View } from '../chart/markers';
 
 export const SCRIPT_INDICATOR = 'KANDLE_SCRIPT';
@@ -57,6 +57,7 @@ export function scriptIndicator(opts: ScriptIndicatorOptions): Omit<IndicatorCre
   let built = 0;
   const plots = engine.outputs.plots;
   const hlines = engine.outputs.hlines;
+  const candles = engine.outputs.candles;
 
   const calc = (dataList: KLineData[]): Row[] => {
     engine.setSymbol(opts.symbol());
@@ -72,6 +73,14 @@ export function scriptIndicator(opts: ScriptIndicatorOptions): Omit<IndicatorCre
         const v = p.values[i - p.offset];
         if (v !== undefined && v === v) row[`p${p.index}`] = v;
       }
+      // The high and low of each drawn candle, so a pane scales to fit them.
+      for (const c of candles) {
+        if (!c.visible) continue;
+        const hi = c.high[i];
+        const lo = c.low[i];
+        if (hi !== undefined && hi === hi) row[`c${c.index}h`] = hi;
+        if (lo !== undefined && lo === lo) row[`c${c.index}l`] = lo;
+      }
       if (!overlay) {
         for (const h of hlines) if (h.price === h.price) row[`h${h.index}`] = h.price;
       }
@@ -81,7 +90,11 @@ export function scriptIndicator(opts: ScriptIndicatorOptions): Omit<IndicatorCre
     return rows;
   };
 
-  const figures = [...plots.map((p) => ({ key: `p${p.index}` })), ...(overlay ? [] : hlines.map((h) => ({ key: `h${h.index}` })))];
+  const figures = [
+    ...plots.map((p) => ({ key: `p${p.index}` })),
+    ...candles.flatMap((c) => [{ key: `c${c.index}h` }, { key: `c${c.index}l` }]),
+    ...(overlay ? [] : hlines.map((h) => ({ key: `h${h.index}` }))),
+  ];
 
   const create: Omit<IndicatorCreate<Row>, 'paneId'> = {
     name: SCRIPT_INDICATOR,
@@ -183,6 +196,7 @@ function drawScript(params: IndicatorDrawParams<Row, unknown, unknown>, engine: 
   }
   ctx.setLineDash([]);
   for (const p of o.plots) if (p.visible) drawPlot(view, p);
+  for (const c of o.candles) if (c.visible) drawCandles(view, c);
   for (const s of o.shapes) drawShapes(view, engine, s, engine.meta.overlay);
   if (engine.meta.overlay) for (const bc of o.barColors) drawBarColors(view, engine, bc.colors, bc.offset);
   if (engine.meta.overlay) drawTrades(view, engine);
@@ -630,6 +644,60 @@ function drawShape(ctx: CanvasRenderingContext2D, style: ShapeOutput['style'], x
       ctx.moveTo(x + h, y - h);
       ctx.lineTo(x - h, y + h);
       ctx.stroke();
+  }
+}
+
+/** plotcandle() and plotbar(): a candle or OHLC bar for every bar whose four values and color are set. */
+function drawCandles(v: View, c: CandleOutput): void {
+  const { ctx } = v;
+  const w = Math.max(1, v.gap);
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1;
+  for (let i = v.from; i <= v.to; i++) {
+    const o = c.open[i];
+    const h = c.high[i];
+    const l = c.low[i];
+    const cl = c.close[i];
+    if (o === undefined || h === undefined || l === undefined || cl === undefined) continue;
+    if (o !== o || h !== h || l !== l || cl !== cl) continue;
+    // A color series that is na on this bar hides it; no color argument means the default.
+    const body = c.colors.length > 0 ? c.colors[i] : c.color;
+    if (!body) continue;
+    const x = v.x(i);
+    const xs = Math.round(x) + 0.5;
+    const yo = v.y(o);
+    const yc = v.y(cl);
+    const yh = v.y(h);
+    const yl = v.y(l);
+    if (c.style === 'bar') {
+      ctx.strokeStyle = body;
+      ctx.beginPath();
+      ctx.moveTo(xs, yh);
+      ctx.lineTo(xs, yl);
+      ctx.moveTo(xs - w / 2, Math.round(yo) + 0.5);
+      ctx.lineTo(xs, Math.round(yo) + 0.5);
+      ctx.moveTo(xs, Math.round(yc) + 0.5);
+      ctx.lineTo(xs + w / 2, Math.round(yc) + 0.5);
+      ctx.stroke();
+      continue;
+    }
+    const wick = (c.wickColors.length > 0 ? c.wickColors[i] : null) || body;
+    const border = (c.borderColors.length > 0 ? c.borderColors[i] : null) || body;
+    const top = Math.min(yo, yc);
+    const height = Math.max(1, Math.abs(yc - yo));
+    ctx.strokeStyle = wick;
+    ctx.beginPath();
+    ctx.moveTo(xs, yh);
+    ctx.lineTo(xs, top);
+    ctx.moveTo(xs, top + height);
+    ctx.lineTo(xs, yl);
+    ctx.stroke();
+    ctx.fillStyle = body;
+    ctx.fillRect(x - w / 2, top, w, height);
+    if (border !== body && w > 2) {
+      ctx.strokeStyle = border;
+      ctx.strokeRect(Math.round(x - w / 2) + 0.5, Math.round(top) + 0.5, Math.max(1, Math.round(w) - 1), Math.max(0, Math.round(height) - 1));
+    }
   }
 }
 

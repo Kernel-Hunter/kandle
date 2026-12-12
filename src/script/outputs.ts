@@ -55,6 +55,29 @@ export interface ShapeOutput {
   textColors: ColorSeries;
 }
 
+/** plotcandle() and plotbar(): one OHLC bar per script bar, drawn from four series. */
+export interface CandleOutput {
+  kind: 'candle';
+  index: number;
+  title: string;
+  /** plotcandle draws a body and wicks, plotbar draws an OHLC bar. */
+  style: 'candle' | 'bar';
+  /** Used when the script passes no color. */
+  color: string;
+  /** Per bar, NaN when the script gave na. */
+  open: number[];
+  high: number[];
+  low: number[];
+  close: number[];
+  /** Empty when the script passes no color argument; null entries mean na, so the bar is skipped. */
+  colors: ColorSeries;
+  /** Empty when the script passes no wickcolor; the body color is used instead. */
+  wickColors: ColorSeries;
+  /** Empty when the script passes no bordercolor; the body color is used instead. */
+  borderColors: ColorSeries;
+  visible: boolean;
+}
+
 export interface HlineOutput {
   kind: 'hline';
   index: number;
@@ -84,6 +107,7 @@ export interface BarColorOutput {
 export interface Outputs {
   plots: PlotOutput[];
   shapes: ShapeOutput[];
+  candles: CandleOutput[];
   hlines: HlineOutput[];
   fills: FillOutput[];
   backgrounds: BarColorOutput[];
@@ -91,7 +115,7 @@ export interface Outputs {
 }
 
 export function emptyOutputs(): Outputs {
-  return { plots: [], shapes: [], hlines: [], fills: [], backgrounds: [], barColors: [] };
+  return { plots: [], shapes: [], candles: [], hlines: [], fills: [], backgrounds: [], barColors: [] };
 }
 
 /** Default colors for plots without one, cycled in order. */

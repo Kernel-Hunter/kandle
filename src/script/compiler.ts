@@ -9,7 +9,7 @@ import './builtins/core';
 import './builtins/ta';
 import { RISK_CHECKS } from './builtins/strategy';
 import { BudgetError, ScriptError, type Span } from './errors';
-import { PLOT_PALETTE, SHAPE_SIZES, emptyOutputs, type BarColorOutput, type FillOutput, type HlineOutput, type Outputs, type PlotOutput, type ShapeOutput } from './outputs';
+import { PLOT_PALETTE, SHAPE_SIZES, emptyOutputs, type BarColorOutput, type CandleOutput, type FillOutput, type HlineOutput, type Outputs, type PlotOutput, type ShapeOutput } from './outputs';
 import { Frame, Runtime, SLOT_PLAIN, SLOT_VAR, SLOT_VARIP, type FrameLayout } from './runtime';
 import { MAX_REQUESTS, NEEDS_CONSTANT, SecuritySite, parseRequestSymbol, requestTimeframe, timeframeMessage, type InputArg, type InputArgs, type SecurityRequest } from './security';
 import { Broker, DEFAULT_STRATEGY, type StrategyConfig } from './strategy';
@@ -160,6 +160,8 @@ const OUTPUT_PARAMS: Record<string, string[]> = {
   plot: ['series', 'title', 'color', 'linewidth', 'style', 'trackprice', 'histbase', 'offset', 'join', 'editable', 'show_last', 'display', 'format', 'precision', 'force_overlay', 'linestyle'],
   plotshape: ['series', 'title', 'style', 'location', 'color', 'offset', 'text', 'textcolor', 'editable', 'size', 'show_last', 'display', 'format', 'precision', 'force_overlay'],
   plotchar: ['series', 'title', 'char', 'location', 'color', 'offset', 'text', 'textcolor', 'editable', 'size', 'show_last', 'display', 'format', 'precision', 'force_overlay'],
+  plotcandle: ['open', 'high', 'low', 'close', 'title', 'color', 'wickcolor', 'editable', 'show_last', 'bordercolor', 'display', 'format', 'precision', 'force_overlay'],
+  plotbar: ['open', 'high', 'low', 'close', 'title', 'color', 'editable', 'show_last', 'display', 'format', 'precision', 'force_overlay'],
   hline: ['price', 'title', 'color', 'linestyle', 'linewidth', 'editable', 'display'],
   fill: ['plot1', 'plot2', 'color', 'title', 'editable', 'show_last', 'fillgaps', 'display'],
   bgcolor: ['color', 'offset', 'editable', 'show_last', 'title', 'display', 'force_overlay'],
@@ -223,7 +225,7 @@ const STRATEGY_PARAMS = [
   'behind_chart',
 ];
 
-const UNSUPPORTED_CALLS = new Set(['plotcandle', 'plotbar', 'plotarrow', 'study', 'library', 'max_bars_back', 'alert', 'runtime.error']);
+const UNSUPPORTED_CALLS = new Set(['plotarrow', 'study', 'library', 'max_bars_back', 'alert', 'runtime.error']);
 
 const cssOf = (v: unknown): string | null => (v instanceof Color ? v.css() : null);
 
@@ -1555,7 +1557,7 @@ export class Compiler {
     if (name === 'fill' && args.some((a) => a.name === 'top_value' || a.name === 'bottom_value' || a.name === 'top_color')) {
       throw new ScriptError('Gradient fills are not supported yet', span);
     }
-    const required = name === 'bgcolor' || name === 'barcolor' ? 1 : name === 'fill' ? 2 : 1;
+    const required = name === 'plotcandle' || name === 'plotbar' ? 4 : name === 'fill' ? 2 : 1;
     const b = this.bindArgs(name, params, required, false, args, span);
     const arg = (p: string): Fn | null => {
       const x = b[params.indexOf(p)];
@@ -1652,6 +1654,44 @@ export class Compiler {
           out.values[rt.bar] = shown ? (typeof v === 'number' ? v : 1) : NaN;
           if (color) out.colors[rt.bar] = cssOf(color(f));
           if (textColor) out.textColors[rt.bar] = cssOf(textColor(f));
+          return NaN;
+        };
+      }
+      case 'plotcandle':
+      case 'plotbar': {
+        const out: CandleOutput = {
+          kind: 'candle',
+          index: o.candles.length,
+          title: typeof constTitle === 'string' ? constTitle : `Candle ${o.candles.length + 1}`,
+          style: name === 'plotbar' ? 'bar' : 'candle',
+          color: PLOT_PALETTE[0],
+          open: [],
+          high: [],
+          low: [],
+          close: [],
+          colors: [],
+          wickColors: [],
+          borderColors: [],
+          visible: true,
+        };
+        o.candles.push(out);
+        const open = arg('open')!;
+        const high = arg('high')!;
+        const low = arg('low')!;
+        const close = arg('close')!;
+        const color = arg('color');
+        const wick = name === 'plotcandle' ? arg('wickcolor') : null;
+        const border = name === 'plotcandle' ? arg('bordercolor') : null;
+        const display = arg('display');
+        return (f) => {
+          out.open[rt.bar] = num(open(f));
+          out.high[rt.bar] = num(high(f));
+          out.low[rt.bar] = num(low(f));
+          out.close[rt.bar] = num(close(f));
+          if (color) out.colors[rt.bar] = cssOf(color(f));
+          if (wick) out.wickColors[rt.bar] = cssOf(wick(f));
+          if (border) out.borderColors[rt.bar] = cssOf(border(f));
+          if (display && (rt.bar === 0 || rt.bar === rt.count - 1)) out.visible = display(f) !== 'none';
           return NaN;
         };
       }

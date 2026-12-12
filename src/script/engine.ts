@@ -395,6 +395,15 @@ export class ScriptEngine {
       s.colors.length = 0;
       s.textColors.length = 0;
     }
+    for (const c of o.candles) {
+      c.open.length = 0;
+      c.high.length = 0;
+      c.low.length = 0;
+      c.close.length = 0;
+      c.colors.length = 0;
+      c.wickColors.length = 0;
+      c.borderColors.length = 0;
+    }
     for (const f of o.fills) f.colors.length = 0;
     for (const c of [...o.backgrounds, ...o.barColors]) c.colors.length = 0;
     rt.strategy?.reset(rt.symbol.mintick);
