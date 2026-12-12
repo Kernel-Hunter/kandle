@@ -180,7 +180,7 @@ Settings: `--port` or `KANDLE_PORT` (default 7457, change the port in the Agent 
 - **Live crypto with no key.** Binance, Coinbase, Bybit, OKX and Kraken, with history over REST and updates over websockets.
 - **Stocks, ETFs and forex.** Twelve Data, Alpaca or Polygon with your own free API key, or your own [CSV files](#csv-import).
 - **36 indicators and the usual drawing tools.** Ichimoku Cloud, a volume profile, trend lines, channels, Fibonacci retracement, price ranges and notes.
-- **Your own scripts.** Write indicators in Kandle Script in an editor under the chart, with 15 examples and `request.security`. See [Scripts](#scripts).
+- **Your own scripts.** Write indicators in Kandle Script in an editor under the chart, with 16 examples and `request.security`. See [Scripts](#scripts).
 - **Strategy backtests.** Trades on the chart, net profit, drawdown, win rate, an equity curve and every trade. See [Strategies](#strategies-and-backtesting).
 - **Compare symbols.** Draw up to 5 other markets over the chart, such as ETH and SOL over BTC, on a percent scale. See [Compare symbols](#compare-symbols).
 - **Alerts, bar replay and up to 4 charts.** See [Alerts](#alerts), [Bar replay](#bar-replay) and [Layouts](#layouts).
@@ -243,7 +243,7 @@ Keys stay in your browser and only go to that provider's API.
 - A one-time prompt asks for a GitHub star after real use (your third visit, or about a minute of active use). It never appears on a first load, during drawing or replay, or over a dialog, shows for about nine seconds, and offers Remind me later. If you pick that, or ignore it, it comes back once, after three more visits or three days, whichever is first. Not now, Esc, the star button or a second timeout end it for good. A quiet Star on GitHub link stays in the keyboard shortcuts dialog (press ?). The button opens the repository in a new tab, and the star count comes from GitHub's public API. No tracking, no third-party scripts.
 - Back up everything you set up (layout, indicators, scripts, drawings, alerts, notes, watchlist) to a JSON file and restore it in this or another browser, from the **Data** dialog. API keys and imported CSV files are left out.
 - Share a chart as a link: symbol, timeframe, chart type, indicators and drawings, plus scripts and the multi-chart layout if you choose. The link carries the chart itself. See [Share a chart](#share-a-chart). The same popover gives an iframe that shows the chart on a blog or docs page, see [Embed a chart](#embed-a-chart).
-- Scripts: write your own indicators in Kandle Script, with an editor under the chart and 15 example scripts. Scripts can read other timeframes and other symbols with `request.security`.
+- Scripts: write your own indicators in Kandle Script, with an editor under the chart and 16 example scripts. Scripts can read other timeframes and other symbols with `request.security`.
 - Strategy backtests: write a strategy script, see its trades on the chart, and get net profit, drawdown, win rate, an equity curve and the list of trades.
 - Alerts on price levels, drawn lines and indicator values, with browser notifications.
 - Bar replay to step through history one candle at a time.
@@ -568,9 +568,9 @@ Requested series load through the chart's data source with the same caching and 
 - `str.tostring`, `str.format`, `str.length`, `str.contains`, `str.upper`, `str.lower` and a few more. `array.*` for float, int, bool, string and color arrays.
 - Other symbols and timeframes: `request.security` with `barmerge.gaps_on`, `gaps_off`, `lookahead_on` and `lookahead_off`. See [Other symbols and timeframes](#other-symbols-and-timeframes).
 - Strategies: see [Strategies and backtesting](#strategies-and-backtesting).
-- Output: `indicator()` with `title`, `shorttitle`, `overlay`, `format` and `precision`; `plot` with the line, step line, histogram, columns, circles, cross and area styles, per-bar colors, `linewidth` and `offset`; `plotshape`; `plotchar`; `hline`; `fill` between two plots or two hlines; `bgcolor`; `barcolor` (on price-chart scripts).
+- Output: `indicator()` with `title`, `shorttitle`, `overlay`, `format` and `precision`; `plot` with the line, step line, histogram, columns, circles, cross and area styles, per-bar colors, `linewidth` and `offset`; `plotshape`; `plotchar`; `plotcandle` (with `color`, `wickcolor` and `bordercolor` as series, na skips the bar) and `plotbar`; `hline`; `fill` between two plots or two hlines; `bgcolor`; `barcolor` (on price-chart scripts).
 
-Not supported yet: `request.*` functions other than `request.security` (such as `request.security_lower_tf` and `request.financial`), drawing objects (`label`, `line`, `box`, `table`), user-defined types and enums, `import`, `matrix` and `map`, and gradient fills. Using one of these gives a clear "not supported yet" error that points at the line.
+Not supported yet: `plotarrow`, `request.*` functions other than `request.security` (such as `request.security_lower_tf` and `request.financial`), drawing objects (`label`, `line`, `box`, `table`), user-defined types and enums, `import`, `matrix` and `map`, and gradient fills. Using one of these gives a clear "not supported yet" error that points at the line.
 
 </details>
 

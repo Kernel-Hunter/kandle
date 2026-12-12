@@ -205,6 +205,23 @@ bgcolor(trendUp ? color.new(color.green, 92) : trendDown ? color.new(color.red, 
 `,
   },
   {
+    name: 'Heikin Ashi candles',
+    source: `//@version=5
+indicator("Heikin Ashi", shorttitle = "HA")
+emaLen = input.int(20, "Smoothing EMA length", minval = 1)
+
+// Each Heikin Ashi open is the middle of the previous Heikin Ashi body.
+haClose = (open + high + low + close) / 4
+var float haOpen = na
+haOpen := na(haOpen) ? (open + close) / 2 : (haOpen + haClose[1]) / 2
+haHigh = math.max(high, math.max(haOpen, haClose))
+haLow = math.min(low, math.min(haOpen, haClose))
+
+plotcandle(haOpen, haHigh, haLow, haClose, "Heikin Ashi", color = haClose >= haOpen ? color.teal : color.red, wickcolor = haClose >= haOpen ? color.teal : color.red)
+plot(ta.ema(haClose, emaLen), "EMA", color.orange)
+`,
+  },
+  {
     name: 'EMA cross strategy',
     source: `//@version=5
 strategy("EMA Cross Strategy", shorttitle = "EMA Cross", overlay = true, initial_capital = 10000, default_qty_type = strategy.percent_of_equity, default_qty_value = 100, commission_type = strategy.commission.percent, commission_value = 0.05)

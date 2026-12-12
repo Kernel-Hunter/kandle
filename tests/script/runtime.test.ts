@@ -403,6 +403,79 @@ barcolor(close < open ? color.orange : na)`);
   });
 });
 
+describe('plotcandle and plotbar', () => {
+  const high = CANDLES.map((b) => b.high);
+  const low = CANDLES.map((b) => b.low);
+
+  it('records the four series and a green or red color per bar', () => {
+    const e = run('indicator("c", overlay = true)\nplotcandle(open, high, low, close, color = close > open ? color.green : color.red)');
+    const c = e.outputs.candles[0];
+    expect(c).toMatchObject({ kind: 'candle', style: 'candle', title: 'Candle 1', visible: true });
+    expect(c.open).toEqual(open);
+    expect(c.high).toEqual(high);
+    expect(c.low).toEqual(low);
+    expect(c.close).toEqual(close);
+    expect(c.colors).toHaveLength(n);
+    const upColors = new Set(c.colors.filter((_, i) => close[i] > open[i]));
+    const downColors = new Set(c.colors.filter((_, i) => close[i] <= open[i]));
+    expect(upColors.size).toBe(1);
+    expect(downColors.size).toBe(1);
+    expect([...upColors][0]).not.toBe([...downColors][0]);
+    expect(c.wickColors).toHaveLength(0);
+    expect(c.borderColors).toHaveLength(0);
+  });
+
+  it('takes title, wickcolor and bordercolor by name or position', () => {
+    const e = run('indicator("c")\nplotcandle(open, high, low, close, "Bars", color.green, color.gray, bordercolor = color.black)');
+    const c = e.outputs.candles[0];
+    expect(c.title).toBe('Bars');
+    expect(c.colors.every((x) => typeof x === 'string')).toBe(true);
+    expect(c.wickColors[0]).not.toBe(c.colors[0]);
+    expect(c.borderColors[0]).not.toBe(c.colors[0]);
+  });
+
+  it('stores na values and na colors so those bars are skipped', () => {
+    const e = run('indicator("c")\nplotcandle(bar_index < 3 ? na : open, high, low, close, color = bar_index % 2 == 0 ? color.green : na)');
+    const c = e.outputs.candles[0];
+    expect(c.open.slice(0, 4).map((v) => Number.isNaN(v))).toEqual([true, true, true, false]);
+    expect(c.colors[1]).toBeNull();
+    expect(c.colors[2]).toBeTruthy();
+  });
+
+  it('hides the candles with display.none and numbers several calls', () => {
+    const e = run('indicator("c")\nplotcandle(open, high, low, close, display = display.none)\nplotcandle(open, high, low, close, title = "B")');
+    expect(e.outputs.candles.map((c) => [c.index, c.title, c.visible])).toEqual([
+      [0, 'Candle 1', false],
+      [1, 'B', true],
+    ]);
+  });
+
+  it('records plotbar as an OHLC bar', () => {
+    const e = run('indicator("b", overlay = true)\nplotbar(open, high, low, close, "OHLC", color.blue)');
+    expect(e.outputs.candles[0]).toMatchObject({ style: 'bar', title: 'OHLC' });
+    expect(e.outputs.candles[0].close).toEqual(close);
+  });
+
+  it('computes from series expressions and clears on a rerun', () => {
+    const e = run('indicator("c")\nplotcandle(open * 2, high * 2, low * 2, close * 2)');
+    expect(e.outputs.candles[0].high).toEqual(high.map((v) => v * 2));
+    expect(e.run(CANDLES.slice(0, 10)).error).toBeNull();
+    expect(e.outputs.candles[0].high).toHaveLength(10);
+  });
+
+  it('needs all four series and rejects unknown arguments', () => {
+    const err = (src: string) => {
+      const r = compileScript(`indicator("c")\n${src}`);
+      return r.ok ? null : r.error.message;
+    };
+    expect(err('plotcandle(open, high, low)')).toBe("'plotcandle' needs the 'close' argument");
+    expect(err('plotcandle(open, high, low, close, offset = 1)')).toBe("'plotcandle' has no parameter named 'offset'");
+    expect(err('plotbar(open, high, low, close, wickcolor = color.red)')).toBe("'plotbar' has no parameter named 'wickcolor'");
+    expect(err('plotarrow(close - open)')).toBe("'plotarrow' is not supported yet");
+    expect(err('if close > open\n    plotcandle(open, high, low, close)')).toMatch(/top level/);
+  });
+});
+
 describe('runtime errors', () => {
   it('reports the line and the bar', () => {
     const e = compile('indicator("e")\na = array.new_float(2)\nx = bar_index == 5 ? a.get(3) : 0.0\nplot(x)');
