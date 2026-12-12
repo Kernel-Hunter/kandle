@@ -52,7 +52,7 @@ Claude Code：
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.tgz \
   kandle-mcp
 ```
 
@@ -66,14 +66,14 @@ claude mcp add kandle -- npx -y \
 
 配对码保存在浏览器和 `~/.kandle/bridge-token` 中，所以只需配对一次。在线版和你自己运行的副本都可以使用。使用在线版时，浏览器可能会询问该页面是否可以访问本地网络设备，请允许，这样页面才能连接到 `127.0.0.1` 上的 `kandle-mcp`。
 
-**Claude Desktop：** 下载 [kandle-mcp-0.15.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.mcpb) 并打开即可安装服务器。
+**Claude Desktop：** 下载 [kandle-mcp-0.16.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.mcpb) 并打开即可安装服务器。
 
 **Codex：** 在 `~/.codex/config.toml` 中添加：
 
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor 和 Gemini CLI：** Cursor 使用 `~/.cursor/mcp.json`（或项目中的 `.cursor/mcp.json`），Gemini CLI 使用 `~/.gemini/settings.json`：
@@ -83,7 +83,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.tgz", "kandle-mcp"]
     }
   }
 }
