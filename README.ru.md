@@ -52,7 +52,7 @@
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.tgz \
   kandle-mcp
 ```
 
@@ -66,14 +66,14 @@ claude mcp add kandle -- npx -y \
 
 Код сохраняется в браузере и в `~/.kandle/bridge-token`, поэтому сопрягать достаточно один раз. Это работает и с [размещённым приложением](https://kernel-hunter.github.io/kandle/), и с копией, запущенной у вас. В размещённом приложении браузер может спросить, разрешить ли странице доступ к устройствам в локальной сети. Разрешите, чтобы страница могла обращаться к `kandle-mcp` на `127.0.0.1`.
 
-**Claude Desktop.** Скачайте [kandle-mcp-0.15.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.mcpb) и откройте файл, чтобы установить сервер.
+**Claude Desktop.** Скачайте [kandle-mcp-0.16.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.mcpb) и откройте файл, чтобы установить сервер.
 
 **Codex.** В `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor и Gemini CLI.** В `~/.cursor/mcp.json` (или `.cursor/mcp.json` в проекте) для Cursor и в `~/.gemini/settings.json` для Gemini CLI:
@@ -83,7 +83,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.15.0/kandle-mcp-0.15.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.16.0/kandle-mcp-0.16.0.tgz", "kandle-mcp"]
     }
   }
 }
