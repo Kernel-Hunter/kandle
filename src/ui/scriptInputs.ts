@@ -80,6 +80,21 @@ export function inputField(def: InputDef, value: InputValue, onChange: (v: Input
     const el = h('input', { type: 'color', class: 'param-color', value: hex, 'aria-label': label }) as HTMLInputElement;
     el.addEventListener('change', () => onChange(el.value));
     control = el;
+  } else if (def.type === 'session') {
+    const el = h('input', { type: 'text', class: 'param-input', value: String(value), placeholder: '0930-1600:23456', spellcheck: 'false', autocomplete: 'off', 'aria-label': label }) as HTMLInputElement;
+    el.addEventListener('change', () => {
+      const text = el.value.trim();
+      // A text that is not a session keeps the old value, with a note on the field.
+      if (validateInput(def, text) !== text) {
+        el.value = String(value);
+        el.setCustomValidity('Sessions look like 0930-1600 or 0930-1600:23456 (1 is Sunday)');
+        el.reportValidity();
+        el.setCustomValidity('');
+        return;
+      }
+      onChange(text);
+    });
+    control = el;
   } else if (def.type === 'string') {
     const el = h('input', { type: 'text', class: 'param-input', value: String(value), 'aria-label': label }) as HTMLInputElement;
     el.addEventListener('change', () => onChange(el.value));

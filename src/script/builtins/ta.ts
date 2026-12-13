@@ -795,6 +795,54 @@ stateful('ta.median', ['source', 'length'], 2, newSrc, ([s, l], st, rt) => {
   return n % 2 === 1 ? w[(n - 1) / 2] : (w[n / 2 - 1] + w[n / 2]) / 2;
 });
 
+/** The last `length` values of the source, sorted, or null while the window is short or holds na. */
+function sortedWindow(st: { src: number[] }, b: number, n: number): number[] | null {
+  if (!(n >= 1) || b < n - 1) return null;
+  const w = st.src.slice(b - n + 1, b + 1);
+  if (w.some((v) => v !== v || v === undefined)) return null;
+  return w.sort((p, q) => p - q);
+}
+
+stateful('ta.percentile_nearest_rank', ['source', 'length', 'percentage'], 3, newSrc, ([s, l, p], st, rt) => {
+  st.src[rt.bar] = num(s);
+  const n = len(l);
+  const pct = num(p);
+  const w = sortedWindow(st, rt.bar, n);
+  if (!w || !(pct >= 0 && pct <= 100)) return NaN;
+  return w[Math.max(1, Math.ceil((pct / 100) * n)) - 1];
+});
+
+stateful('ta.percentile_linear_interpolation', ['source', 'length', 'percentage'], 3, newSrc, ([s, l, p], st, rt) => {
+  st.src[rt.bar] = num(s);
+  const n = len(l);
+  const pct = num(p);
+  const w = sortedWindow(st, rt.bar, n);
+  if (!w || !(pct >= 0 && pct <= 100)) return NaN;
+  const pos = (pct / 100) * (n - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.min(lo + 1, n - 1);
+  return w[lo] + (pos - lo) * (w[hi] - w[lo]);
+});
+
+// The most frequent value of the window; when several tie, the smallest.
+stateful('ta.mode', ['source', 'length'], 2, newSrc, ([s, l], st, rt) => {
+  st.src[rt.bar] = num(s);
+  const w = sortedWindow(st, rt.bar, len(l));
+  if (!w) return NaN;
+  let best = w[0];
+  let bestCount = 0;
+  for (let i = 0; i < w.length; ) {
+    let j = i;
+    while (j < w.length && w[j] === w[i]) j++;
+    if (j - i > bestCount) {
+      bestCount = j - i;
+      best = w[i];
+    }
+    i = j;
+  }
+  return best;
+});
+
 // ------------------------------------------------------------------ math functions with memory
 
 stateful('math.sum', ['source', 'length'], 2, newSrc, ([s, l], st, rt) => {

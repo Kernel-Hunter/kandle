@@ -471,7 +471,7 @@ describe('plotcandle and plotbar', () => {
     expect(err('plotcandle(open, high, low)')).toBe("'plotcandle' needs the 'close' argument");
     expect(err('plotcandle(open, high, low, close, offset = 1)')).toBe("'plotcandle' has no parameter named 'offset'");
     expect(err('plotbar(open, high, low, close, wickcolor = color.red)')).toBe("'plotbar' has no parameter named 'wickcolor'");
-    expect(err('plotarrow(close - open)')).toBe("'plotarrow' is not supported yet");
+    expect(err('study("x")')).toBe("'study' is not supported yet");
     expect(err('if close > open\n    plotcandle(open, high, low, close)')).toMatch(/top level/);
   });
 });
@@ -585,5 +585,28 @@ bgcolor(r > 70 ? color.new(color.red, 90) : na)`;
     const r = e.run(bars);
     expect(r.incremental).toBe(true);
     expect(performance.now() - t).toBeLessThan(5);
+  });
+});
+
+describe('alertcondition', () => {
+  it('records the condition per bar with its title and message', () => {
+    const e = run('indicator("a")\nalertcondition(close > open, "Up", "bar went up")\nalertcondition(close < open)');
+    const [up, second] = e.outputs.alertConditions;
+    expect(up.title).toBe('Up');
+    expect(up.message).toBe('bar went up');
+    expect(up.values.slice(0, n)).toEqual(CANDLES.map((b) => b.close > b.open));
+    expect(second.title).toBe('Alert 2');
+    expect(second.message).toBe('');
+  });
+
+  it('clears values on a full rerun and works with named arguments', () => {
+    const e = run('indicator("a")\nalertcondition(condition = close > open, title = "T", message = "m")');
+    e.invalidate();
+    e.run(CANDLES.slice(0, 10));
+    expect(e.outputs.alertConditions[0].values).toHaveLength(10);
+  });
+
+  it('is top level only', () => {
+    expect(() => run('indicator("a")\nif close > open\n    alertcondition(true, "x")')).toThrow(/top level/);
   });
 });

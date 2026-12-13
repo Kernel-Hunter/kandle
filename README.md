@@ -560,17 +560,33 @@ Requested series load through the chart's data source with the same caching and 
 
 - Syntax: `//@version=5` and `//@version=6` headers, comments, indented blocks, line wrapping inside brackets or after an operator, `var` and `varip`, type names on declarations (`float x = na`), `=`, `:=` and `+= -= *= /= %=`, `?:`, `and`, `or`, `not`, `if` / `else if` / `else`, `switch` with or without a value, `for i = a to b by step`, `for x in array`, `for [i, x] in array`, `while`, `break`, `continue`, functions on one line or several, default and named arguments, tuples (`[a, b] = f()`), user methods (`method f(float x) =>`) and method calls such as `values.push(x)`.
 - Series: every value has history, read with `x[n]`. `na`, `na()`, `nz()` and `fixnan()`. Variables declared with `var` keep their value from bar to bar. Each call of a function keeps its own history.
-- Data: `open`, `high`, `low`, `close`, `volume`, `hl2`, `hlc3`, `ohlc4`, `hlcc4`, `time`, `bar_index`, `last_bar_index`, `year`, `month`, `dayofmonth`, `dayofweek`, `hour`, `minute`, `barstate.*`, `syminfo.ticker`, `syminfo.mintick`, `timeframe.period`, `timeframe.change()`.
-- `ta.*`: `sma`, `ema`, `rma`, `wma`, `vwma`, `hma`, `alma`, `swma`, `rsi`, `macd`, `stoch`, `cmo`, `tsi`, `atr`, `tr`, `bb`, `bbw`, `kc`, `kcw`, `cci`, `mfi`, `obv`, `vwap` (with optional anchor and bands), `supertrend`, `sar`, `dmi`, `wpr`, `change`, `mom`, `roc`, `highest`, `lowest`, `range`, `highestbars`, `lowestbars`, `crossover`, `crossunder`, `cross`, `rising`, `falling`, `stdev`, `variance`, `dev`, `cum`, `valuewhen`, `barssince`, `pivothigh`, `pivotlow`, `linreg`, `correlation`, `percentrank`, `median`.
+- Data: `open`, `high`, `low`, `close`, `volume`, `hl2`, `hlc3`, `ohlc4`, `hlcc4`, `time`, `bar_index`, `last_bar_index`, `year`, `month`, `dayofmonth`, `dayofweek`, `hour`, `minute`, `barstate.*`, `syminfo.ticker`, `syminfo.mintick`, `timeframe.period`, `timeframe.change()`. `time(timeframe, session, timezone)` returns the bar's open time when it falls inside a session such as `"0930-1600:23456"` and na otherwise, see [Sessions](#sessions).
+- `ta.*`: `sma`, `ema`, `rma`, `wma`, `vwma`, `hma`, `alma`, `swma`, `rsi`, `macd`, `stoch`, `cmo`, `tsi`, `atr`, `tr`, `bb`, `bbw`, `kc`, `kcw`, `cci`, `mfi`, `obv`, `vwap` (with optional anchor and bands), `supertrend`, `sar`, `dmi`, `wpr`, `change`, `mom`, `roc`, `highest`, `lowest`, `range`, `highestbars`, `lowestbars`, `crossover`, `crossunder`, `cross`, `rising`, `falling`, `stdev`, `variance`, `dev`, `cum`, `valuewhen`, `barssince`, `pivothigh`, `pivotlow`, `linreg`, `correlation`, `percentrank`, `median`, `mode`, `percentile_nearest_rank`, `percentile_linear_interpolation`.
 - `math.*`: `abs`, `max`, `min`, `avg`, `sum`, `round`, `floor`, `ceil`, `sqrt`, `pow`, `log`, `log10`, `exp`, `sign`, trigonometry, `pi` and `e`.
-- `input`, `input.int`, `input.float`, `input.bool`, `input.string` (with `options`), `input.source`, `input.color`, `input.price`, `input.timeframe` (a dropdown of Kandle's timeframes, or its `options`, plus Chart, which follows the chart's timeframe) and `input.symbol` (a text field that suggests symbols from the chart's data source; empty follows the chart's symbol). `input.timeframe(timeframe.period)` and `input.symbol(syminfo.tickerid)` start out following the chart.
+- `input`, `input.int`, `input.float`, `input.bool`, `input.string` (with `options`), `input.source`, `input.color`, `input.price`, `input.session` (a text field for a session string such as `0930-1600:23456`), `input.timeframe` (a dropdown of Kandle's timeframes, or its `options`, plus Chart, which follows the chart's timeframe) and `input.symbol` (a text field that suggests symbols from the chart's data source; empty follows the chart's symbol). `input.timeframe(timeframe.period)` and `input.symbol(syminfo.tickerid)` start out following the chart.
 - `color.*` constants, `color.new`, `color.rgb`, `color.from_gradient`, and `#RRGGBB` or `#RRGGBBAA` literals.
-- `str.tostring`, `str.format`, `str.length`, `str.contains`, `str.upper`, `str.lower` and a few more. `array.*` for float, int, bool, string and color arrays.
+- `str.tostring`, `str.format`, `str.length`, `str.contains`, `str.upper`, `str.lower`, `str.split` and a few more. `array.*` for float, int, bool, string and color arrays.
 - Other symbols and timeframes: `request.security` with `barmerge.gaps_on`, `gaps_off`, `lookahead_on` and `lookahead_off`. See [Other symbols and timeframes](#other-symbols-and-timeframes).
 - Strategies: see [Strategies and backtesting](#strategies-and-backtesting).
-- Output: `indicator()` with `title`, `shorttitle`, `overlay`, `format` and `precision`; `plot` with the line, step line, histogram, columns, circles, cross and area styles, per-bar colors, `linewidth` and `offset`; `plotshape`; `plotchar`; `plotcandle` (with `color`, `wickcolor` and `bordercolor` as series, na skips the bar) and `plotbar`; `hline`; `fill` between two plots or two hlines; `bgcolor`; `barcolor` (on price-chart scripts).
+- Output: `indicator()` with `title`, `shorttitle`, `overlay`, `format` and `precision`; `plot` with the line, step line, histogram, columns, circles, cross and area styles, per-bar colors, `linewidth` and `offset`; `plotshape`; `plotchar`; `plotcandle` (with `color`, `wickcolor` and `bordercolor` as series, na skips the bar) and `plotbar`; `plotarrow` (an up arrow under the bar where the series is above zero, a down arrow over it where it is below; `minheight` and `maxheight` are accepted and do not change the size); `alertcondition` (see [Alerts](#alerts)); `hline`; `fill` between two plots or two hlines; `bgcolor`; `barcolor` (on price-chart scripts).
 
-Not supported yet: `plotarrow`, `request.*` functions other than `request.security` (such as `request.security_lower_tf` and `request.financial`), drawing objects (`label`, `line`, `box`, `table`), user-defined types and enums, `import`, `matrix` and `map`, and gradient fills. Using one of these gives a clear "not supported yet" error that points at the line.
+#### Sessions
+
+`time(timeframe, session, timezone)` and `input.session` work on session strings:
+
+- `"0930-1600"` is one range, `"0800-0900,1230-1630"` has several, and `"24x7"` is always on.
+- `:days` limits it to days written as digits, 1 for Sunday to 7 for Saturday: `"0930-1600:23456"` is Monday to Friday. Without days every day counts.
+- A range includes its start and excludes its end, and is checked against the bar's open time. A range that ends before it starts runs over midnight and belongs to the day it ends on: `"2000-0400:23456"` includes Sunday 21:00 (it ends on Monday) but not Friday 21:00 (it ends on Saturday).
+- `timezone` is an IANA name such as `"America/New_York"` (daylight saving time is followed) or an offset such as `"GMT+5:30"` or `"UTC-5"`. Without it the session is read in UTC, like `hour` and `minute`, because Kandle does not know the exchange's time zone.
+- `time("D")` or `time("W")` without a session returns the open of the day or week bar that holds the current bar. Exchange holiday calendars are not included.
+
+```
+indicator("NY open", overlay = true)
+ny = input.session("0930-1600:23456", "Session")
+bgcolor(time("60", ny, "America/New_York") ? color.new(color.blue, 90) : na)
+```
+
+Not supported yet: `alert()` (use `alertcondition()`), `request.*` functions other than `request.security` (such as `request.security_lower_tf` and `request.financial`), drawing objects (`label`, `line`, `box`, `table`), user-defined types and enums, `import`, `matrix` and `map`, and gradient fills. Using one of these gives a clear "not supported yet" error that points at the line.
 
 </details>
 
@@ -581,6 +597,7 @@ Click **Alerts** to create and manage alerts for the main chart's symbol:
 - Price crosses, crosses up, crosses down or touches a level.
 - Price crosses or touches a horizontal line, horizontal ray, trend line, ray or extended line you drew. If you move the line, the alert follows it.
 - An indicator line, such as RSI or MACD, crosses a level.
+- A script condition: pick **Script condition**, then one of the `alertcondition(condition, title, message)` calls of the scripts on the main chart. It fires when a bar closes with the condition true, never while the bar is still forming, and shows the title and message. The alert is saved with the script's id, so it keeps working after a reload and after you edit the script, as long as the condition keeps its title. Removing the script stops it. Strategy order alerts, `alert()` and alerts through the agent tools are not supported yet.
 
 Each alert fires once, or every time (at most once per bar). When one fires you get a browser notification, a message in the app and a short sound. Kandle asks for notification permission when you create your first alert. Alerts are saved in your browser and are checked against live data while a Kandle tab is open; they do not run when the tab is closed. Alerts on a symbol shown in any of the charts on screen are checked.
 

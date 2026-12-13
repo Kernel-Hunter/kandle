@@ -7,6 +7,7 @@ import { chartTimeframe, periodOf, requestKey, requestTimeframe, resampleBars, t
 import { TIMEFRAMES, getTimeframe } from '../data/timeframes';
 import type { StrategyConfig, StrategyReport } from './strategy';
 import { applyStrategyPatch, type StrategyOverrides, type StrategyPatch } from './strategySettings';
+import { parseSession } from './sessions';
 import { Color } from './values';
 
 export type { Candle, SymbolContext } from './runtime';
@@ -46,6 +47,8 @@ export function validateInput(def: InputDef, value: unknown): InputValue {
       return typeof value === 'string' && value in SOURCE_SERIES ? value : fallback;
     case 'color':
       return typeof value === 'string' && Color.fromHex(value) ? value : fallback;
+    case 'session':
+      return typeof value === 'string' && parseSession(value) ? value.trim() : fallback;
     case 'timeframe': {
       if (typeof value !== 'string') return fallback;
       const text = value.trim();
@@ -404,6 +407,7 @@ export class ScriptEngine {
       c.wickColors.length = 0;
       c.borderColors.length = 0;
     }
+    for (const a of o.alertConditions) a.values.length = 0;
     for (const f of o.fills) f.colors.length = 0;
     for (const c of [...o.backgrounds, ...o.barColors]) c.colors.length = 0;
     rt.strategy?.reset(rt.symbol.mintick);

@@ -184,6 +184,11 @@ export function createFeatures(deps: FeatureDeps): Features {
         .map((p) => ({ timestamp: p.timestamp as number, value: p.value as number }));
       return points.length ? { name: overlay.name, points, id: overlay.id } : null;
     },
+    scriptCondition: (alert: Alert) => {
+      const ref = alert.script;
+      const scripts = pane.scripts();
+      return ref && scripts ? scripts.closedCondition(ref.id, ref.title, ref.index) : null;
+    },
     indicatorValue: (alert: Alert) => {
       const ref = alert.indicator;
       if (!ref) return null;
@@ -201,7 +206,7 @@ export function createFeatures(deps: FeatureDeps): Features {
 
   const fire = (fired: ReturnType<AlertEngine['onTick']>) => {
     for (const f of fired) {
-      const text = `${f.text} (${Number(f.value.toPrecision(8))})`;
+      const text = Number.isFinite(f.value) ? `${f.text} (${Number(f.value.toPrecision(8))})` : f.text;
       deps.app.toast(`Alert: ${text}`);
       showSystemNotification(`${APP.name} alert`, text);
       playAlertSound();
@@ -229,7 +234,7 @@ export function createFeatures(deps: FeatureDeps): Features {
       candle,
       timer: setTimeout(() => {
         pendingIndicatorChecks.delete(pane.index);
-        evaluate(pane, entry.candle, ['indicator']);
+        evaluate(pane, entry.candle, ['indicator', 'script']);
       }, 150),
     };
     pendingIndicatorChecks.set(pane.index, entry);
@@ -447,6 +452,17 @@ export function createFeatures(deps: FeatureDeps): Features {
             return r.result;
           }),
         toast: (m, k) => app.toast(m, k),
+        scriptConditions: () => main.scripts()?.alertConditions() ?? [],
+        createScript: (c, frequency, message) => {
+          const info = main.info();
+          const closed = main.scripts()?.closedCondition(c.scriptId, c.title, c.index);
+          engine.add(
+            { source: info.source, symbol: info.symbol, kind: 'script', condition: 'crosses', frequency, script: { id: c.scriptId, title: c.title, index: c.index }, ...(message ? { message } : {}) },
+            undefined,
+            closed?.time,
+          );
+          void ensureNotificationPermission();
+        },
       });
       const replayBtn = h(
         'button',

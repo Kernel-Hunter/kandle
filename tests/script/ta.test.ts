@@ -187,6 +187,7 @@ describe('ta.* matches reference implementations (1e-9)', () => {
       'supertrend', 'change', 'mom', 'roc', 'highest', 'lowest', 'highestbars', 'lowestbars', 'crossover', 'crossunder', 'cross',
       'rising', 'falling', 'stdev', 'variance', 'dev', 'cum', 'valuewhen', 'barssince', 'pivothigh', 'pivotlow', 'linreg',
       'correlation', 'percentrank', 'median', 'dmi', 'wpr', 'alma', 'swma', 'cmo', 'tsi', 'range', 'kcw', 'sar',
+      'percentile_nearest_rank', 'percentile_linear_interpolation', 'mode',
     ].map((n) => `ta.${n}`));
     expect(taFunctionNames().filter((n) => !tested.has(n))).toEqual([]);
   });
@@ -287,5 +288,54 @@ plot(f(open, 20))`);
   it('accepts named arguments', () => {
     check('ta.sma(length = 10, source = close)', ref.sma(close, 10));
     check('ta.ema(source = hl2, length = 7)', ref.ema(hl2, 7));
+  });
+});
+
+describe('percentiles and mode', () => {
+  const win = (i: number, n: number) => close.slice(i - n + 1, i + 1).sort((a, b) => a - b);
+  const series = (n: number, f: (w: number[]) => number) => close.map((_, i) => (i < n - 1 ? NaN : f(win(i, n))));
+
+  it('ta.percentile_nearest_rank takes the value at the ceiling rank', () => {
+    check('ta.percentile_nearest_rank(close, 20, 90)', series(20, (w) => w[Math.ceil(0.9 * 20) - 1]));
+    check('ta.percentile_nearest_rank(close, 7, 0)', series(7, (w) => w[0]));
+    check('ta.percentile_nearest_rank(close, 7, 100)', series(7, (w) => w[6]));
+  });
+
+  it('ta.percentile_linear_interpolation interpolates between ranks', () => {
+    check('ta.percentile_linear_interpolation(close, 10, 25)', series(10, (w) => w[2] + 0.25 * (w[3] - w[2])));
+    check('ta.percentile_linear_interpolation(close, 10, 50)', series(10, (w) => (w[4] + w[5]) / 2));
+  });
+
+  it('ta.mode returns the most frequent value, the smallest on a tie', () => {
+    const rounded = 'math.round(close / 10)';
+    const r = close.map((v) => Math.round(v / 10));
+    const expected = r.map((_, i) => {
+      if (i < 8) return NaN;
+      const counts = new Map<number, number>();
+      for (const v of r.slice(i - 8, i + 1)) counts.set(v, (counts.get(v) ?? 0) + 1);
+      return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+    });
+    check(`ta.mode(${rounded}, 9)`, expected);
+  });
+});
+
+describe('str.split and plotarrow', () => {
+  it('splits a string into an array', () => {
+    const [size, first, last] = plots('array.size(str.split("a,b,c", ","))', 'array.get(str.split("a,b,c", ","), 0) == "a" ? 1 : 0', 'array.get(str.split("a,b,c", ","), 2) == "c" ? 1 : 0');
+    expect(size[0]).toBe(3);
+    expect(first[0]).toBe(1);
+    expect(last[0]).toBe(1);
+  });
+
+  it('draws an up arrow where positive and a down arrow where negative', () => {
+    const e = run('indicator("a", overlay = true)\nplotarrow(close - open, "Move", color.green, color.red)');
+    const [up, down] = e.outputs.shapes;
+    expect(up).toMatchObject({ style: 'arrowup', location: 'belowbar', title: 'Move' });
+    expect(down).toMatchObject({ style: 'arrowdown', location: 'abovebar' });
+    c.forEach((b, i) => {
+      const d = b.close - b.open;
+      expect(Number.isNaN(up.values[i])).toBe(!(d > 0));
+      expect(Number.isNaN(down.values[i])).toBe(!(d < 0));
+    });
   });
 });

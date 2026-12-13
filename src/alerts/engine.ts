@@ -1,7 +1,7 @@
 import { APP } from '../config';
 import type { KeyValueStorage } from '../store/layout';
 
-export type AlertKind = 'price' | 'drawing' | 'indicator';
+export type AlertKind = 'price' | 'drawing' | 'indicator' | 'script';
 export type AlertCondition = 'crosses' | 'crosses_up' | 'crosses_down' | 'touches';
 export type AlertFrequency = 'once' | 'every';
 
@@ -30,6 +30,14 @@ export interface IndicatorRef {
   id?: string;
 }
 
+/** An alertcondition() call of a script on the chart, found again by script id and title. */
+export interface ScriptRef {
+  id: string;
+  title: string;
+  /** Position among the script's alertcondition() calls, to tell apart conditions with the same title. */
+  index: number;
+}
+
 export interface Alert {
   id: string;
   source: string;
@@ -41,6 +49,7 @@ export interface Alert {
   level?: number;
   drawing?: LineGeometry;
   indicator?: IndicatorRef;
+  script?: ScriptRef;
   message?: string;
   active: boolean;
   createdAt: number;
@@ -51,7 +60,7 @@ export interface Alert {
 }
 
 export type NewAlert = Pick<Alert, 'source' | 'symbol' | 'kind' | 'condition' | 'frequency'> &
-  Partial<Pick<Alert, 'level' | 'drawing' | 'indicator' | 'message'>>;
+  Partial<Pick<Alert, 'level' | 'drawing' | 'indicator' | 'script' | 'message'>>;
 
 /** One live update for a symbol: the forming bar's open time, close and range so far. */
 export interface Tick {
@@ -63,7 +72,7 @@ export interface Tick {
 
 export interface FiredAlert {
   alert: Alert;
-  /** The value that crossed (price or indicator value). */
+  /** The value that crossed (price or indicator value); NaN for script conditions, which have none. */
   value: number;
   /** The level it crossed at that moment. */
   level: number;
@@ -175,6 +184,8 @@ export function describeAlert(alert: Alert, precision = 2): string {
       const at = g && HORIZONTAL.has(g.name) ? ` at ${fmt(g.points[0]?.value)}` : '';
       return `${alert.symbol} price ${cond} ${label}${at}`;
     }
+    case 'script':
+      return `${alert.symbol} script alert ${alert.script?.title ?? ''}`.trim();
     case 'indicator': {
       const ind = alert.indicator;
       const params = ind?.params?.length ? `(${ind.params.join(', ')})` : '';
@@ -199,7 +210,7 @@ export function sanitizeAlert(raw: unknown): Alert | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== 'string' || typeof r.source !== 'string' || typeof r.symbol !== 'string') return null;
-  if (r.kind !== 'price' && r.kind !== 'drawing' && r.kind !== 'indicator') return null;
+  if (r.kind !== 'price' && r.kind !== 'drawing' && r.kind !== 'indicator' && r.kind !== 'script') return null;
   if (!ALERT_CONDITIONS.includes(r.condition as AlertCondition)) return null;
   const alert: Alert = {
     id: r.id,
@@ -234,6 +245,13 @@ export function sanitizeAlert(raw: unknown): Alert | null {
       };
     }
   }
+  if (r.script && typeof r.script === 'object') {
+    const sc = r.script as Record<string, unknown>;
+    if (typeof sc.id === 'string' && sc.id && typeof sc.title === 'string') {
+      alert.script = { id: sc.id, title: sc.title.slice(0, 200), index: isFiniteNumber(sc.index) ? sc.index : 0 };
+    }
+  }
+  if (alert.kind === 'script' && !alert.script) return null;
   if (alert.kind === 'price' && alert.level === undefined) return null;
   if (alert.kind === 'drawing' && !alert.drawing) return null;
   if (alert.kind === 'indicator' && (!alert.indicator || alert.level === undefined)) return null;
@@ -246,6 +264,8 @@ export interface TickContext {
   drawing?(alert: Alert): LineGeometry | null;
   /** Latest value of the alert's indicator line, or null if it is not on the chart. */
   indicatorValue?(alert: Alert): number | null;
+  /** What the alert's alertcondition() said on the last closed bar, or null if the script is not on the chart. */
+  scriptCondition?(alert: Alert): { time: number; met: boolean; title: string; message: string } | null;
 }
 
 interface Observation {
@@ -268,6 +288,8 @@ export class AlertEngine {
   private alerts: Alert[];
   private readonly last = new Map<string, Observation>();
   private readonly firstBar = new Map<string, number>();
+  /** Open time of the last closed bar each script alert has looked at. */
+  private readonly closedBar = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -311,11 +333,12 @@ export class AlertEngine {
   }
 
   /** Adds an alert. `seed` is the current value and level so the first update can already cross. */
-  add(input: NewAlert, seed?: { value: number; level: number }): Alert {
+  add(input: NewAlert, seed?: { value: number; level: number }, closedBar?: number): Alert {
     const alert = sanitizeAlert({ ...input, id: newId(this.now()), active: true, createdAt: this.now(), triggerCount: 0 });
     if (!alert) throw new Error('Invalid alert');
     this.alerts.push(alert);
     if (seed && Number.isFinite(seed.value) && Number.isFinite(seed.level)) this.last.set(alert.id, seed);
+    if (closedBar !== undefined && Number.isFinite(closedBar)) this.closedBar.set(alert.id, closedBar);
     this.save();
     return { ...alert };
   }
@@ -325,6 +348,7 @@ export class AlertEngine {
     this.alerts = this.alerts.filter((a) => a.id !== id);
     this.last.delete(id);
     this.firstBar.delete(id);
+    this.closedBar.delete(id);
     if (this.alerts.length === before) return false;
     this.save();
     return true;
@@ -335,6 +359,7 @@ export class AlertEngine {
     this.alerts = [];
     this.last.clear();
     this.firstBar.clear();
+    this.closedBar.clear();
     this.save();
     return count;
   }
@@ -346,6 +371,7 @@ export class AlertEngine {
     alert.active = active;
     this.last.delete(id);
     this.firstBar.delete(id);
+    this.closedBar.delete(id);
     this.save();
   }
 
@@ -359,6 +385,14 @@ export class AlertEngine {
     for (const alert of this.alerts) {
       if (!alert.active || alert.source !== source || alert.symbol !== symbol) continue;
       if (kinds && !kinds.includes(alert.kind)) continue;
+      if (alert.kind === 'script') {
+        const fired1 = this.checkScript(alert, ctx);
+        if (fired1) {
+          changed = true;
+          fired.push(fired1);
+        }
+        continue;
+      }
       const obs = this.observe(alert, tick, ctx);
       if (!obs) continue;
       const prev = this.last.get(alert.id);
@@ -384,6 +418,25 @@ export class AlertEngine {
     return fired;
   }
 
+  /**
+   * Script conditions fire when a bar closes with the condition true. The first look after the
+   * alert is made or the page loads only notes the last closed bar, so history never fires.
+   */
+  private checkScript(alert: Alert, ctx: TickContext): FiredAlert | null {
+    const cond = ctx.scriptCondition?.(alert);
+    if (!cond) return null;
+    const seen = this.closedBar.get(alert.id);
+    if (seen === cond.time) return null;
+    this.closedBar.set(alert.id, cond.time);
+    if (seen === undefined || !cond.met) return null;
+    alert.triggerCount += 1;
+    alert.triggeredAt = this.now();
+    alert.lastBar = cond.time;
+    if (alert.frequency === 'once') alert.active = false;
+    const text = alert.message || (cond.message ? `${cond.title}: ${cond.message}` : cond.title);
+    return { alert: { ...alert }, value: NaN, level: NaN, text };
+  }
+
   private observe(alert: Alert, tick: Tick, ctx: TickContext): Observation | null {
     switch (alert.kind) {
       case 'price':
@@ -400,6 +453,8 @@ export class AlertEngine {
         const level = lineValueAt(geometry, tick.time);
         return level === null ? null : { value: tick.price, level };
       }
+      case 'script':
+        return null;
       case 'indicator': {
         const value = ctx.indicatorValue?.(alert);
         if (value === null || value === undefined || !Number.isFinite(value) || alert.level === undefined) return null;

@@ -104,6 +104,16 @@ export interface BarColorOutput {
   colors: ColorSeries;
 }
 
+/** alertcondition(): whether the condition held on each bar, for alerts made from the Alerts panel. */
+export interface AlertConditionOutput {
+  kind: 'alertcondition';
+  index: number;
+  title: string;
+  /** Text of the last bar's message argument; empty when the script gives none. */
+  message: string;
+  values: boolean[];
+}
+
 export interface Outputs {
   plots: PlotOutput[];
   shapes: ShapeOutput[];
@@ -112,10 +122,11 @@ export interface Outputs {
   fills: FillOutput[];
   backgrounds: BarColorOutput[];
   barColors: BarColorOutput[];
+  alertConditions: AlertConditionOutput[];
 }
 
 export function emptyOutputs(): Outputs {
-  return { plots: [], shapes: [], candles: [], hlines: [], fills: [], backgrounds: [], barColors: [] };
+  return { plots: [], shapes: [], candles: [], hlines: [], fills: [], backgrounds: [], barColors: [], alertConditions: [] };
 }
 
 /** Default colors for plots without one, cycled in order. */

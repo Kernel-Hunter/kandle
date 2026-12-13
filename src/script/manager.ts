@@ -30,6 +30,24 @@ export interface RunScriptResult {
   detail?: ScriptErrorInfo;
 }
 
+/** One alertcondition() call of a script on the chart. */
+export interface ScriptAlertCondition {
+  scriptId: string;
+  scriptTitle: string;
+  index: number;
+  title: string;
+  message: string;
+}
+
+/** What an alertcondition() said on the last bar that has closed. */
+export interface ClosedCondition {
+  /** Open time of that bar. */
+  time: number;
+  met: boolean;
+  title: string;
+  message: string;
+}
+
 export interface ScriptInfo {
   id: string;
   title: string;
@@ -206,6 +224,30 @@ export class ScriptManager {
       error: e.lastError ? e.lastError.format() : null,
       lastRunMs: i.lastFullMs,
     };
+  }
+
+  /** Every alertcondition() of every script on the chart, for the Alerts panel. */
+  alertConditions(): ScriptAlertCondition[] {
+    return this.items.flatMap((i) =>
+      i.engine.outputs.alertConditions.map((c) => ({ scriptId: i.id, scriptTitle: i.engine.meta.shortTitle, index: c.index, title: c.title, message: c.message })),
+    );
+  }
+
+  /**
+   * The condition `title` of script `id` on the last bar that has closed (the one before the
+   * forming bar), or null when the script, the condition or two bars are missing. After the
+   * script is edited the title finds the condition again even if its position changed; `index`
+   * only tells apart conditions that share a title.
+   */
+  closedCondition(id: string, title: string, index: number): ClosedCondition | null {
+    const item = this.items.find((i) => i.id === id);
+    if (!item || item.engine.lastError) return null;
+    const matches = item.engine.outputs.alertConditions.filter((c) => c.title === title);
+    const cond = matches.find((c) => c.index === index) ?? matches[0];
+    const count = item.engine.barCount;
+    if (!cond || count < 2) return null;
+    const bar = count - 2;
+    return { time: item.engine.bars.time[bar], met: cond.values[bar] === true, title: cond.title, message: cond.message };
   }
 
   /** Last non-na value of each plot, for automation results. */

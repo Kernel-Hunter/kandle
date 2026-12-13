@@ -213,3 +213,55 @@ describe('sanitizeAlert and describeAlert', () => {
     expect(describeAlert(i)).toBe('BTCUSDT RSI(14) rsi1 crosses down 30');
   });
 });
+
+describe('script alerts', () => {
+  const scriptAlert = (extra: Partial<NewAlert> = {}): NewAlert => ({
+    source: 'binance',
+    symbol: 'BTCUSDT',
+    kind: 'script',
+    condition: 'crosses',
+    frequency: 'once',
+    script: { id: 's1', title: 'Up bar', index: 0 },
+    ...extra,
+  });
+  const closed = (time: number, met: boolean, message = 'went up') => ({ time, met, title: 'Up bar', message });
+
+  it('only records a baseline on the first look, then fires when a bar closes true', () => {
+    const e = new AlertEngine(new MemoryStorage());
+    e.add(scriptAlert());
+    let state = closed(1, true);
+    const ctx = { scriptCondition: () => state };
+    expect(e.onTick('binance', 'BTCUSDT', tick(1, 2), ctx)).toHaveLength(0);
+    // Same closed bar again: nothing new.
+    expect(e.onTick('binance', 'BTCUSDT', tick(1, 2), ctx)).toHaveLength(0);
+    state = closed(2, false);
+    expect(e.onTick('binance', 'BTCUSDT', tick(1, 3), ctx)).toHaveLength(0);
+    state = closed(3, true);
+    const fired = e.onTick('binance', 'BTCUSDT', tick(1, 4), ctx);
+    expect(fired).toHaveLength(1);
+    expect(fired[0].text).toBe('Up bar: went up');
+    expect(e.list()[0].active).toBe(false);
+  });
+
+  it('fires on every closed bar for "every" alerts and uses a custom message', () => {
+    const e = new AlertEngine(new MemoryStorage());
+    e.add(scriptAlert({ frequency: 'every', message: 'mine' }), undefined, 0);
+    let t = 1;
+    const ctx = { scriptCondition: () => closed(t, true) };
+    expect(e.onTick('binance', 'BTCUSDT', tick(1, 2), ctx).map((f) => f.text)).toEqual(['mine']);
+    t = 2;
+    expect(e.onTick('binance', 'BTCUSDT', tick(1, 3), ctx)).toHaveLength(1);
+    expect(e.list()[0].triggerCount).toBe(2);
+  });
+
+  it('skips alerts whose script is gone and round-trips through storage', () => {
+    const storage = new MemoryStorage();
+    const e = new AlertEngine(storage);
+    e.add(scriptAlert());
+    expect(e.onTick('binance', 'BTCUSDT', tick(1, 2), { scriptCondition: () => null })).toHaveLength(0);
+    const again = new AlertEngine(storage);
+    expect(again.list()[0].script).toEqual({ id: 's1', title: 'Up bar', index: 0 });
+    expect(describeAlert(again.list()[0])).toBe('BTCUSDT script alert Up bar');
+    expect(sanitizeAlert({ ...again.list()[0], script: undefined })).toBeNull();
+  });
+});

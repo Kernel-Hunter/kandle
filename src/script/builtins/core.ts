@@ -1,6 +1,7 @@
 /** General built-ins: math, na handling, casts, colors, strings, arrays, time and bar state. */
 import type { Runtime } from '../runtime';
 import { Color, ScriptArray, isNa, truthy, valueToString, formatNumber } from '../values';
+import { inSession, parseSession, parseZone, type Session, type Zone } from '../sessions';
 import { BuiltinError, CONSTANTS, VARIABLES, fn, num } from './registry';
 
 // ------------------------------------------------------------------ na handling and casts
@@ -143,6 +144,9 @@ fn('str.lower', ['source'], 1, ([s]) => (typeof s === 'string' ? s.toLowerCase()
 fn('str.contains', ['source', 'str'], 2, ([s, x]) => typeof s === 'string' && typeof x === 'string' && s.includes(x));
 fn('str.startswith', ['source', 'str'], 2, ([s, x]) => typeof s === 'string' && typeof x === 'string' && s.startsWith(x));
 fn('str.endswith', ['source', 'str'], 2, ([s, x]) => typeof s === 'string' && typeof x === 'string' && s.endsWith(x));
+fn('str.split', ['string', 'separator'], 2, ([s, sep]) =>
+  typeof s === 'string' && typeof sep === 'string' ? new ScriptArray(s.split(sep).slice(0, 100_000)) : new ScriptArray([]),
+);
 fn('str.replace_all', ['source', 'target', 'replacement'], 3, ([s, t, r]) =>
   typeof s === 'string' && typeof t === 'string' ? s.split(t).join(String(r ?? '')) : null,
 );
@@ -357,9 +361,53 @@ fn('timeframe.change', ['timeframe'], 1, ([tf], _s, rt) => {
   return bucket(rt.time[b], String(tf)) !== bucket(rt.time[b - 1], String(tf));
 });
 
+/** Open time of the UTC bucket of `tf` that contains `t`. */
+function bucketStart(t: number, tf: string): number {
+  const m = /^(\d*)([DWM]?)$/.exec(tf.trim().toUpperCase());
+  if (!m) throw new BuiltinError(`Unknown timeframe "${tf}"`);
+  const mult = m[1] ? Number(m[1]) : 1;
+  const d = new Date(t);
+  switch (m[2]) {
+    case 'D':
+      return Math.floor(t / (86_400_000 * mult)) * 86_400_000 * mult;
+    case 'W':
+      return (Math.floor((t + 3 * 86_400_000) / (604_800_000 * mult)) * 604_800_000 * mult) - 3 * 86_400_000;
+    case 'M': {
+      const months = Math.floor((d.getUTCFullYear() * 12 + d.getUTCMonth()) / mult) * mult;
+      return Date.UTC(Math.floor(months / 12), months % 12, 1);
+    }
+    default:
+      return Math.floor(t / (60_000 * mult)) * 60_000 * mult;
+  }
+}
+
+const sessionCache = new Map<string, Session | null>();
+const zoneCache = new Map<string, Zone | null>();
+function cached<T>(cache: Map<string, T | null>, key: string, make: (k: string) => T | null): T | null {
+  let v = cache.get(key);
+  if (v === undefined) {
+    v = make(key);
+    if (cache.size > 200) cache.clear();
+    cache.set(key, v);
+  }
+  return v;
+}
+
+// time(timeframe, session, timezone): the open time of the bar, or of the larger bar it belongs to,
+// when the bar opens inside the session; na otherwise. The time zone defaults to UTC, like hour and minute.
+fn('time', ['timeframe', 'session', 'timezone'], 0, ([tf, sess, tz], _s, rt) => {
+  const t = rt.time[rt.bar];
+  if (sess !== undefined && !isNa(sess)) {
+    const session = cached(sessionCache, String(sess), parseSession);
+    if (!session) throw new BuiltinError(`"${String(sess)}" is not a session such as "0930-1600:23456"`);
+    const zone = cached(zoneCache, isNa(tz) || tz === undefined ? '' : String(tz), parseZone);
+    if (!zone) throw new BuiltinError(`Unknown time zone "${String(tz)}"; use a name such as "America/New_York" or an offset such as "GMT+5:30"`);
+    if (!inSession(session, zone, t)) return NaN;
+  }
+  if (tf === undefined || isNa(tf) || String(tf).trim() === '' || String(tf) === rt.symbol.period) return t;
+  return bucketStart(t, String(tf));
+});
+
 fn('timestamp', ['year', 'month', 'day', 'hour', 'minute', 'second'], 3, ([y, mo, d, h, mi, s]) =>
   Date.UTC(num(y), num(mo) - 1, num(d), h === undefined ? 0 : num(h), mi === undefined ? 0 : num(mi), s === undefined ? 0 : num(s)),
 );
-
-// Alerts are handled elsewhere in the app; scripts may declare them without effect for now.
-fn('alertcondition', ['condition', 'title', 'message'], 1, () => undefined);

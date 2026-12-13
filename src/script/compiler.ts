@@ -9,14 +9,15 @@ import './builtins/core';
 import './builtins/ta';
 import { RISK_CHECKS } from './builtins/strategy';
 import { BudgetError, ScriptError, type Span } from './errors';
-import { PLOT_PALETTE, SHAPE_SIZES, emptyOutputs, type BarColorOutput, type CandleOutput, type FillOutput, type HlineOutput, type Outputs, type PlotOutput, type ShapeOutput } from './outputs';
+import { PLOT_PALETTE, SHAPE_SIZES, emptyOutputs, type AlertConditionOutput, type BarColorOutput, type CandleOutput, type FillOutput, type HlineOutput, type Outputs, type PlotOutput, type ShapeOutput } from './outputs';
 import { Frame, Runtime, SLOT_PLAIN, SLOT_VAR, SLOT_VARIP, type FrameLayout } from './runtime';
 import { MAX_REQUESTS, NEEDS_CONSTANT, SecuritySite, parseRequestSymbol, requestTimeframe, timeframeMessage, type InputArg, type InputArgs, type SecurityRequest } from './security';
 import { Broker, DEFAULT_STRATEGY, type StrategyConfig } from './strategy';
 import { COMMISSION_TYPES, QTY_TYPES } from './strategySettings';
+import { parseSession } from './sessions';
 import { Color, PlotHandle, ScriptArray, Tuple, isNa, truthy, valuesEqual, typeName } from './values';
 
-export type InputType = 'int' | 'float' | 'bool' | 'string' | 'source' | 'color' | 'timeframe' | 'symbol';
+export type InputType = 'int' | 'float' | 'bool' | 'string' | 'source' | 'color' | 'timeframe' | 'symbol' | 'session';
 export type InputValue = number | boolean | string;
 
 export interface InputDef {
@@ -139,6 +140,7 @@ const INPUT_PARAMS: Record<string, string[]> = {
   text_area: ['defval', 'title', 'tooltip', 'group', 'confirm', 'display', 'active'],
   timeframe: ['defval', 'title', 'options', 'tooltip', 'inline', 'group', 'confirm', 'display', 'active'],
   symbol: ['defval', 'title', 'tooltip', 'inline', 'group', 'confirm', 'display', 'active'],
+  session: ['defval', 'title', 'options', 'tooltip', 'inline', 'group', 'confirm', 'display', 'active'],
   generic: ['defval', 'title', 'tooltip', 'inline', 'group'],
 };
 
@@ -166,6 +168,8 @@ const OUTPUT_PARAMS: Record<string, string[]> = {
   fill: ['plot1', 'plot2', 'color', 'title', 'editable', 'show_last', 'fillgaps', 'display'],
   bgcolor: ['color', 'offset', 'editable', 'show_last', 'title', 'display', 'force_overlay'],
   barcolor: ['color', 'offset', 'editable', 'show_last', 'title', 'display'],
+  alertcondition: ['condition', 'title', 'message'],
+  plotarrow: ['series', 'title', 'colorup', 'colordown', 'offset', 'minheight', 'maxheight', 'editable', 'show_last', 'display', 'format', 'precision', 'force_overlay'],
 };
 
 const INDICATOR_PARAMS = [
@@ -225,7 +229,7 @@ const STRATEGY_PARAMS = [
   'behind_chart',
 ];
 
-const UNSUPPORTED_CALLS = new Set(['plotarrow', 'study', 'library', 'max_bars_back', 'alert', 'runtime.error']);
+const UNSUPPORTED_CALLS = new Set(['study', 'library', 'max_bars_back', 'alert', 'runtime.error']);
 
 const cssOf = (v: unknown): string | null => (v instanceof Color ? v.css() : null);
 
@@ -1468,6 +1472,9 @@ export class Compiler {
     } else if (type === 'bool') {
       if (typeof defval !== 'boolean') throw new ScriptError('input.bool needs true or false', get('defval')?.span ?? span);
       def = defval;
+    } else if (type === 'session') {
+      if (typeof defval !== 'string' || !parseSession(defval)) throw new ScriptError(`${name} needs a session string such as "0930-1600:23456"`, get('defval')?.span ?? span);
+      def = defval.trim();
     } else if (type === 'string' || type === 'symbol') {
       if (typeof defval !== 'string') throw new ScriptError(`${name} needs a string`, get('defval')?.span ?? span);
       def = type === 'symbol' ? defval.trim() : defval;
@@ -1657,6 +1664,46 @@ export class Compiler {
           return NaN;
         };
       }
+      case 'plotarrow': {
+        // Drawn as two shape series: an up arrow under the bar where the series is above zero,
+        // a down arrow over it where it is below. minheight and maxheight do not change the size.
+        const base = typeof constTitle === 'string' ? constTitle : `Arrow ${o.shapes.length / 2 + 1}`;
+        const make = (style: 'arrowup' | 'arrowdown', location: 'belowbar' | 'abovebar', color: string): ShapeOutput => {
+          const out: ShapeOutput = {
+            kind: 'shape',
+            index: o.shapes.length,
+            title: base,
+            char: null,
+            style,
+            location,
+            size: SHAPE_SIZES.small,
+            offset: 0,
+            text: '',
+            color,
+            textColor: null,
+            values: [],
+            colors: [],
+            textColors: [],
+          };
+          o.shapes.push(out);
+          return out;
+        };
+        const up = make('arrowup', 'belowbar', '#00c853');
+        const down = make('arrowdown', 'abovebar', '#ff5252');
+        const series = arg('series')!;
+        const colorUp = arg('colorup');
+        const colorDown = arg('colordown');
+        const offset = arg('offset');
+        return (f) => {
+          if (offset && (rt.bar === 0 || rt.bar === rt.count - 1)) up.offset = down.offset = Math.trunc(num(offset(f))) || 0;
+          const v = num(series(f));
+          up.values[rt.bar] = v > 0 ? v : NaN;
+          down.values[rt.bar] = v < 0 ? v : NaN;
+          if (colorUp) up.colors[rt.bar] = cssOf(colorUp(f));
+          if (colorDown) down.colors[rt.bar] = cssOf(colorDown(f));
+          return NaN;
+        };
+      }
       case 'plotcandle':
       case 'plotbar': {
         const out: CandleOutput = {
@@ -1737,6 +1784,21 @@ export class Compiler {
             out.to = { kind: c.kind, index: c.index };
           }
           if (color) out.colors[rt.bar] = cssOf(color(f));
+          return NaN;
+        };
+      }
+      case 'alertcondition': {
+        const title = typeof constTitle === 'string' && constTitle ? constTitle : `Alert ${o.alertConditions.length + 1}`;
+        const out: AlertConditionOutput = { kind: 'alertcondition', index: o.alertConditions.length, title, message: '', values: [] };
+        o.alertConditions.push(out);
+        const condition = arg('condition')!;
+        const message = arg('message');
+        return (f) => {
+          out.values[rt.bar] = truthy(condition(f));
+          if (message && rt.bar === rt.count - 1) {
+            const m = message(f);
+            out.message = typeof m === 'string' ? m : '';
+          }
           return NaN;
         };
       }

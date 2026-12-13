@@ -3,6 +3,7 @@ import { CSV_SOURCE_ID } from '../data/csv';
 import type { ActiveIndicator } from '../ui/indicatorPanel';
 import { h } from '../ui/dom';
 import { createModal } from '../ui/modal';
+import type { ScriptAlertCondition } from '../script/manager';
 import { describeAlert, drawingLabel, LINE_OVERLAYS, type AlertEngine } from './engine';
 import { notificationPermission } from './notify';
 
@@ -16,6 +17,10 @@ export interface AlertsPanelOptions {
   indicators: () => ActiveIndicator[];
   /** Creates an alert with the same rules as the agent's set_alert tool. */
   create: (params: Record<string, unknown>) => Promise<unknown>;
+  /** alertcondition() calls of the scripts on the main chart. */
+  scriptConditions: () => ScriptAlertCondition[];
+  /** Creates an alert for one of them, starting from the last closed bar. */
+  createScript: (condition: ScriptAlertCondition, frequency: 'once' | 'every', message: string) => void;
   toast: (message: string, kind?: 'info' | 'error') => void;
 }
 
@@ -31,6 +36,7 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
     ['price', 'Price level'],
     ['drawing', 'Drawn line'],
     ['indicator', 'Indicator'],
+    ['script', 'Script condition'],
   ]);
   const condition = select('Condition', [
     ['crosses', 'Crosses'],
@@ -42,6 +48,7 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
   const drawing = select('Drawing', []);
   const indicator = select('Indicator', []);
   const line = select('Indicator line', []);
+  const scriptCondition = select('Script condition', []);
   const frequency = select('Frequency', [
     ['once', 'Once'],
     ['every_time', 'Every time (once per bar)'],
@@ -70,6 +77,8 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
   const drawingRow = row('Line', drawing);
   const indicatorRow = row('Indicator', indicator);
   const lineRow = row('Line', line);
+  const scriptRow = row('Condition', scriptCondition);
+  const conditionRow = row('Condition', condition);
 
   const fillDrawings = () => {
     const chart = options.chart();
@@ -102,9 +111,21 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
     fillLines();
   };
 
+  const fillScripts = () => {
+    const conditions = options.scriptConditions();
+    scriptCondition.replaceChildren(
+      ...(conditions.length === 0
+        ? [h('option', { value: '' }, 'No alertcondition() in the scripts on this chart')]
+        : conditions.map((c, i) => h('option', { value: String(i) }, `${c.scriptTitle}: ${c.title}`))),
+    );
+  };
+
   const syncForm = () => {
     const t = type.value;
-    levelRow.hidden = t === 'drawing';
+    levelRow.hidden = t === 'drawing' || t === 'script';
+    scriptRow.hidden = t !== 'script';
+    conditionRow.hidden = t === 'script';
+    if (t === 'script') fillScripts();
     drawingRow.hidden = t !== 'drawing';
     indicatorRow.hidden = t !== 'indicator';
     lineRow.hidden = t !== 'indicator';
@@ -123,6 +144,14 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
   indicator.addEventListener('change', fillLines);
 
   const submit = async () => {
+    if (type.value === 'script') {
+      const picked = options.scriptConditions()[Number(scriptCondition.value)];
+      if (!picked) return options.toast('Add a script with alertcondition() first', 'error');
+      options.createScript(picked, frequency.value === 'every_time' ? 'every' : 'once', message.value.trim());
+      message.value = '';
+      options.toast('Alert created');
+      return;
+    }
     const params: Record<string, unknown> = {
       type: type.value,
       condition: condition.value,
@@ -172,7 +201,8 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
       drawingRow,
       indicatorRow,
       lineRow,
-      row('Condition', condition),
+      scriptRow,
+      conditionRow,
       row('Trigger', frequency),
       row('Message', message),
       h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Create alert')),
