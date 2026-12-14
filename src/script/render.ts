@@ -5,6 +5,7 @@
 import { registerIndicator, type Chart, type IndicatorCreate, type IndicatorDrawParams, type IndicatorTooltipData, type KLineData } from 'klinecharts';
 import type { RunResult, ScriptEngine, SymbolContext } from './engine';
 import type { CandleOutput, LineStyle, PlotOutput, ShapeOutput } from './outputs';
+import { LABEL_TEXT_SIZES, labelMetrics, layoutBounds, layoutLabel, shiftLayout, timeToBarIndex } from './labelLayout';
 import { BUY_COLOR, SELL_COLOR, drawMarkers, type View } from '../chart/markers';
 
 export const SCRIPT_INDICATOR = 'KANDLE_SCRIPT';
@@ -200,6 +201,7 @@ function drawScript(params: IndicatorDrawParams<Row, unknown, unknown>, engine: 
   for (const s of o.shapes) drawShapes(view, engine, s, engine.meta.overlay);
   if (engine.meta.overlay) for (const bc of o.barColors) drawBarColors(view, engine, bc.colors, bc.offset);
   if (engine.meta.overlay) drawTrades(view, engine);
+  drawLabels(view, engine, engine.meta.overlay);
   ctx.restore();
 }
 
@@ -559,6 +561,72 @@ function drawShapes(v: View, engine: ScriptEngine, s: ShapeOutput, overlay: bool
         ctx.fillText(line, x, y + offset);
       });
     }
+  }
+}
+
+/** Labels from label.new(), drawn last so they sit over plots and shapes. */
+function drawLabels(v: View, engine: ScriptEngine, overlay: boolean): void {
+  const labels = engine.outputs.labels;
+  const n = engine.barCount;
+  if (labels.length === 0 || n === 0) return;
+  const { ctx } = v;
+  const bars = engine.bars;
+  const periodMs = engine.periodMs;
+  const pad = 4;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const label of labels) {
+    if (label.deleted || label.x !== label.x) continue;
+    const index = label.xloc === 'bar_time' ? timeToBarIndex(bars.time, n, label.x, periodMs) : label.x;
+    if (index !== index) continue;
+    const barAt = Math.min(n - 1, Math.max(0, Math.round(index)));
+    let ay: number;
+    if (label.yloc === 'price') {
+      if (label.y !== label.y) continue;
+      ay = v.y(label.y);
+    } else if (overlay) {
+      ay = label.yloc === 'abovebar' ? v.y(bars.high[barAt]) - 2 : v.y(bars.low[barAt]) + 2;
+    } else {
+      ay = 0;
+    }
+    const ax = v.x(index);
+    const px = LABEL_TEXT_SIZES[label.size] ?? LABEL_TEXT_SIZES.normal;
+    const m = labelMetrics(px);
+    const lines = label.text.split('\n');
+    ctx.font = `${px}px sans-serif`;
+    let textW = 0;
+    for (const line of lines) textW = Math.max(textW, ctx.measureText(line).width);
+    const textH = lines.length * m.lineHeight;
+    let layout = layoutLabel(label.style, ax, ay, textW, textH, px);
+    // Above or below the bar in a pane has no bar to sit on, so the label hugs the pane's edge.
+    if (!overlay && label.yloc === 'abovebar') layout = shiftLayout(layout, pad - layoutBounds(layout).top);
+    else if (!overlay && label.yloc === 'belowbar') layout = shiftLayout(layout, v.height - pad - layoutBounds(layout).bottom);
+    const b = layoutBounds(layout);
+    if (b.right < 0 || b.left > v.width || b.bottom < 0 || b.top > v.height) continue;
+    if (layout.filled && label.color) {
+      ctx.fillStyle = label.color;
+      ctx.beginPath();
+      const r = Math.min(4, layout.body.h / 2);
+      const { x, y, w, h } = layout.body;
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fill();
+      if (layout.pointer) {
+        ctx.beginPath();
+        layout.pointer.forEach(([px2, py2], k) => (k === 0 ? ctx.moveTo(px2, py2) : ctx.lineTo(px2, py2)));
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    if (!label.textColor) continue;
+    ctx.fillStyle = label.textColor;
+    const cx = layout.body.x + layout.body.w / 2;
+    const top = layout.body.y + (layout.body.h - textH) / 2;
+    lines.forEach((line, k) => ctx.fillText(line, cx, top + (k + 0.5) * m.lineHeight));
   }
 }
 

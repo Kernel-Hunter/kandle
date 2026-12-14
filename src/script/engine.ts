@@ -152,6 +152,11 @@ export class ScriptEngine {
     return this.compiled.rt.budget;
   }
 
+  /** Length of one chart bar in milliseconds. */
+  get periodMs(): number {
+    return this.compiled.rt.symbol.periodSeconds * 1000;
+  }
+
   get barCount(): number {
     return this.compiled.rt.count;
   }
@@ -408,6 +413,8 @@ export class ScriptEngine {
       c.borderColors.length = 0;
     }
     for (const a of o.alertConditions) a.values.length = 0;
+    // Labels are objects the script holds; a full run draws them again.
+    o.labels.length = 0;
     for (const f of o.fills) f.colors.length = 0;
     for (const c of [...o.backgrounds, ...o.barColors]) c.colors.length = 0;
     rt.strategy?.reset(rt.symbol.mintick);

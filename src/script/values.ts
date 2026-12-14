@@ -69,6 +69,36 @@ export class PlotHandle {
   ) {}
 }
 
+export type LabelStyle = 'none' | 'label_up' | 'label_down' | 'label_left' | 'label_right' | 'label_center';
+export type LabelXloc = 'bar_index' | 'bar_time';
+export type LabelYloc = 'price' | 'abovebar' | 'belowbar';
+
+/**
+ * What label.new() returns: a text label the chart draws at a bar and a price. Scripts
+ * hold it by reference, so label.set_*() changes the one the chart draws.
+ */
+export class Label {
+  /** True once label.delete() ran or max_labels_count dropped it; it is no longer drawn. */
+  deleted = false;
+
+  constructor(
+    /** A bar index for xloc.bar_index, a time in milliseconds for xloc.bar_time; NaN draws nothing. */
+    public x: number,
+    /** A price; ignored for yloc.abovebar and yloc.belowbar. NaN draws nothing. */
+    public y: number,
+    public xloc: LabelXloc,
+    public yloc: LabelYloc,
+    public text: string,
+    /** Fill color as CSS, or null for no fill. */
+    public color: string | null,
+    public textColor: string | null,
+    public style: LabelStyle,
+    /** Text size name: auto, tiny, small, normal, large or huge. */
+    public size: string,
+    public tooltip: string,
+  ) {}
+}
+
 export function isNa(v: unknown): boolean {
   return v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v));
 }
@@ -95,6 +125,7 @@ export function typeName(v: unknown): string {
   if (v instanceof ScriptArray) return 'array';
   if (v instanceof Tuple) return 'tuple';
   if (v instanceof PlotHandle) return v.kind;
+  if (v instanceof Label) return 'label';
   return 'value';
 }
 
