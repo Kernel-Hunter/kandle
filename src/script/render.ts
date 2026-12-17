@@ -5,6 +5,7 @@
 import { registerIndicator, type Chart, type IndicatorCreate, type IndicatorDrawParams, type IndicatorTooltipData, type KLineData } from 'klinecharts';
 import type { RunResult, ScriptEngine, SymbolContext } from './engine';
 import type { CandleOutput, LineStyle, PlotOutput, ShapeOutput } from './outputs';
+import { lineEndpoints } from './lineLayout';
 import { LABEL_TEXT_SIZES, labelMetrics, layoutBounds, layoutLabel, shiftLayout, timeToBarIndex } from './labelLayout';
 import { BUY_COLOR, SELL_COLOR, drawMarkers, type View } from '../chart/markers';
 
@@ -201,6 +202,7 @@ function drawScript(params: IndicatorDrawParams<Row, unknown, unknown>, engine: 
   for (const s of o.shapes) drawShapes(view, engine, s, engine.meta.overlay);
   if (engine.meta.overlay) for (const bc of o.barColors) drawBarColors(view, engine, bc.colors, bc.offset);
   if (engine.meta.overlay) drawTrades(view, engine);
+  drawLines(view, engine);
   drawLabels(view, engine, engine.meta.overlay);
   ctx.restore();
 }
@@ -562,6 +564,32 @@ function drawShapes(v: View, engine: ScriptEngine, s: ShapeOutput, overlay: bool
       });
     }
   }
+}
+
+/** Lines from line.new(), drawn under labels and over plots and shapes. */
+function drawLines(v: View, engine: ScriptEngine): void {
+  const lines = engine.outputs.lines;
+  const n = engine.barCount;
+  if (lines.length === 0 || n === 0) return;
+  const { ctx } = v;
+  const bars = engine.bars;
+  const periodMs = engine.periodMs;
+  ctx.save();
+  ctx.lineCap = 'butt';
+  for (const line of lines) {
+    if (line.deleted || !line.color) continue;
+    const at = (x: number): number => (line.xloc === 'bar_time' ? timeToBarIndex(bars.time, n, x, periodMs) : x);
+    const seg = lineEndpoints(v.x(at(line.x1)), v.y(line.y1), v.x(at(line.x2)), v.y(line.y2), line.extend, v.width, v.height);
+    if (!seg) continue;
+    ctx.strokeStyle = line.color;
+    ctx.lineWidth = line.width;
+    dash(ctx, line.style, line.width);
+    ctx.beginPath();
+    ctx.moveTo(seg.x1, seg.y1);
+    ctx.lineTo(seg.x2, seg.y2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Labels from label.new(), drawn last so they sit over plots and shapes. */

@@ -1,8 +1,8 @@
 /** What a script draws, collected bar by bar while it runs. */
 import { CONSTANTS } from './builtins/registry';
-import type { Label } from './values';
+import type { Label, Line } from './values';
 
-export type { Label, LabelStyle, LabelXloc, LabelYloc } from './values';
+export type { Label, LabelStyle, LabelXloc, LabelYloc, Line, LineExtend } from './values';
 
 export type PlotStyle = 'line' | 'linebr' | 'stepline' | 'histogram' | 'columns' | 'circles' | 'cross' | 'area' | 'areabr';
 export type ShapeStyle =
@@ -128,10 +128,12 @@ export interface Outputs {
   alertConditions: AlertConditionOutput[];
   /** Labels that exist after the last bar, oldest first (label.new). */
   labels: Label[];
+  /** Lines that exist after the last bar, oldest first (line.new). */
+  lines: Line[];
 }
 
 export function emptyOutputs(): Outputs {
-  return { plots: [], shapes: [], candles: [], hlines: [], fills: [], backgrounds: [], barColors: [], alertConditions: [], labels: [] };
+  return { plots: [], shapes: [], candles: [], hlines: [], fills: [], backgrounds: [], barColors: [], alertConditions: [], labels: [], lines: [] };
 }
 
 /** Default colors for plots without one, cycled in order. */

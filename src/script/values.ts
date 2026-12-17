@@ -99,6 +99,36 @@ export class Label {
   ) {}
 }
 
+export type LineExtend = 'none' | 'left' | 'right' | 'both';
+export type LineDrawStyle = 'solid' | 'dashed' | 'dotted';
+
+/**
+ * What line.new() returns: a straight line between two points, each a bar and a price.
+ * Scripts hold it by reference, so line.set_*() changes the one the chart draws.
+ */
+export class Line {
+  /** True once line.delete() ran or max_lines_count dropped it; it is no longer drawn. */
+  deleted = false;
+
+  constructor(
+    /** Bar indexes for xloc.bar_index, times in milliseconds for xloc.bar_time; NaN draws nothing. */
+    public x1: number,
+    public y1: number,
+    public x2: number,
+    public y2: number,
+    public xloc: LabelXloc,
+    public extend: LineExtend,
+    /** Line color as CSS, or null to draw nothing. */
+    public color: string | null,
+    public style: LineDrawStyle,
+    public width: number,
+  ) {}
+
+  copy(): Line {
+    return new Line(this.x1, this.y1, this.x2, this.y2, this.xloc, this.extend, this.color, this.style, this.width);
+  }
+}
+
 export function isNa(v: unknown): boolean {
   return v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v));
 }
@@ -126,6 +156,7 @@ export function typeName(v: unknown): string {
   if (v instanceof Tuple) return 'tuple';
   if (v instanceof PlotHandle) return v.kind;
   if (v instanceof Label) return 'label';
+  if (v instanceof Line) return 'line';
   return 'value';
 }
 

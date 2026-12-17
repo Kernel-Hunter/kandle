@@ -7,7 +7,7 @@
  * stacking on top of them.
  */
 import type { Broker } from './strategy';
-import type { Label } from './values';
+import type { Label, Line } from './values';
 
 export interface Candle {
   timestamp: number;
@@ -94,6 +94,9 @@ export class Frame {
 /** Labels kept when the script sets no max_labels_count, and the most it may ask for. */
 export const DEFAULT_MAX_LABELS = 50;
 export const MAX_LABELS_LIMIT = 500;
+/** The same for lines (max_lines_count). */
+export const DEFAULT_MAX_LINES = 50;
+export const MAX_LINES_LIMIT = 500;
 
 /** Loop iterations one bar may run. */
 export const LOOP_LIMIT = 100_000;
@@ -161,6 +164,10 @@ export class Runtime {
   labels: Label[] = [];
   /** How many labels may exist at once; the oldest is dropped past this (max_labels_count). */
   maxLabels = DEFAULT_MAX_LABELS;
+  /** Lines the script has drawn and not deleted, oldest first. Shared with the script's outputs. */
+  lines: Line[] = [];
+  /** How many lines may exist at once; the oldest is dropped past this (max_lines_count). */
+  maxLines = DEFAULT_MAX_LINES;
   /** Guards against runaway loops: iterations allowed per bar. */
   loopLimit = LOOP_LIMIT;
   loopCount = 0;

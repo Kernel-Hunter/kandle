@@ -570,6 +570,7 @@ Requested series load through the chart's data source with the same caching and 
 - Strategies: see [Strategies and backtesting](#strategies-and-backtesting).
 - Output: `indicator()` with `title`, `shorttitle`, `overlay`, `format` and `precision`; `plot` with the line, step line, histogram, columns, circles, cross and area styles, per-bar colors, `linewidth` and `offset`; `plotshape`; `plotchar`; `plotcandle` (with `color`, `wickcolor` and `bordercolor` as series, na skips the bar) and `plotbar`; `plotarrow` (an up arrow under the bar where the series is above zero, a down arrow over it where it is below; `minheight` and `maxheight` are accepted and do not change the size); `alertcondition` (see [Alerts](#alerts)); `hline`; `fill` between two plots or two hlines; `bgcolor`; `barcolor` (on price-chart scripts).
 - Labels: `label.new(x, y, text, xloc, yloc, color, style, textcolor, size, textalign, tooltip)` draws text on the chart at a bar and a price, with `xloc.bar_index` or `xloc.bar_time`, `yloc.price`, `yloc.abovebar` or `yloc.belowbar`, the styles `label.style_label_up`, `label_down`, `label_left`, `label_right`, `label_center` and `label.style_none`, `color`, `textcolor` and `size`. Change one with `label.set_text`, `set_xy`, `set_x`, `set_y`, `set_color`, `set_textcolor`, `set_style`, `set_size`, `set_xloc`, `set_yloc` and `set_tooltip` (also written `l.set_text("x")`), remove it with `label.delete`, and read it with `label.get_x`, `get_y` and `get_text`. A script keeps its newest 50 labels, or `max_labels_count` (up to 500) in `indicator()` or `strategy()`; the oldest is dropped first. `textalign`, `tooltip` and the font arguments are accepted but not drawn, the other `label.style_*` shapes are not supported yet, and scripts that create labels recalculate from the first bar on every live tick.
+- Lines: `line.new(x1, y1, x2, y2, xloc, extend, color, style, width)` draws a straight line between two points, each a bar and a price, with `xloc.bar_index` or `xloc.bar_time`, `extend.none`, `extend.left`, `extend.right` or `extend.both`, the styles `line.style_solid`, `line.style_dashed` and `line.style_dotted`, `color` and `width`. Change one with `line.set_xy1`, `set_xy2`, `set_x1`, `set_y1`, `set_x2`, `set_y2`, `set_xloc`, `set_color`, `set_width`, `set_style` and `set_extend` (also written `l.set_color(color.red)`), copy it with `line.copy`, remove it with `line.delete`, and read it with `line.get_x1`, `get_y1`, `get_x2` and `get_y2`. A script keeps its newest 50 lines, or `max_lines_count` (up to 500) in `indicator()` or `strategy()`; the oldest is dropped first. The arrow line styles, `line.get_price`, `chart.point` arguments and `linefill` are not supported yet, a vertical line extends only with `extend.both`, and scripts that create lines recalculate from the first bar on every live tick.
 
 #### Sessions
 
@@ -587,7 +588,7 @@ ny = input.session("0930-1600:23456", "Session")
 bgcolor(time("60", ny, "America/New_York") ? color.new(color.blue, 90) : na)
 ```
 
-Not supported yet: `alert()` (use `alertcondition()`), `request.*` functions other than `request.security` (such as `request.security_lower_tf` and `request.financial`), drawing objects other than labels (`line`, `box`, `table`), user-defined types and enums, `import`, `matrix` and `map`, and gradient fills. Using one of these gives a clear "not supported yet" error that points at the line.
+Not supported yet: `alert()` (use `alertcondition()`), `request.*` functions other than `request.security` (such as `request.security_lower_tf` and `request.financial`), drawing objects other than labels and lines (`box`, `table`), user-defined types and enums, `import`, `matrix` and `map`, and gradient fills. Using one of these gives a clear "not supported yet" error that points at the line.
 
 </details>
 
@@ -786,7 +787,7 @@ Only what the tools allow: chart data, symbols, indicators, drawings, alerts, re
 
 <br>
 
-Many run with few or no changes. Drawing objects other than labels (`line`, `box`, `table`), user-defined types, `matrix`, `map` and `request.*` functions other than `request.security` are not supported yet, and give an error that points at the line. See [What is supported](#what-is-supported).
+Many run with few or no changes. Drawing objects other than labels and lines (`box`, `table`), user-defined types, `matrix`, `map` and `request.*` functions other than `request.security` are not supported yet, and give an error that points at the line. See [What is supported](#what-is-supported).
 
 </details>
 

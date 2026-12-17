@@ -1,13 +1,14 @@
 /**
- * Drawing objects a script creates while it runs. For now: label.new and the label.* functions.
+ * Drawing objects a script creates while it runs. For now: label.new and the label.* functions,
+ * and line.new and the line.* functions.
  *
- * A label is an object the script keeps a reference to. Creating, changing and deleting it
+ * A label or line is an object the script keeps a reference to. Creating, changing and deleting it
  * cannot be rolled back, so these functions are marked `mutates`: a live update of the last
  * bar runs the script again from the first bar, like arrays do.
  */
 import { LABEL_TEXT_SIZES } from '../labelLayout';
 import type { Runtime } from '../runtime';
-import { Color, Label, isNa, type LabelStyle, type LabelXloc, type LabelYloc } from '../values';
+import { Color, Label, Line, isNa, type LabelStyle, type LabelXloc, type LabelYloc, type LineDrawStyle, type LineExtend } from '../values';
 import { BuiltinError, CONSTANTS, fn, num } from './registry';
 
 /** The longest label text; the original language cuts at 500 characters too. */
@@ -159,3 +160,141 @@ setter('set_tooltip', ['tooltip'], (l, [tooltip]) => {
 fn('label.get_x', ['id'], 1, ([id]) => target(id, 'label.get_x')?.x ?? NaN);
 fn('label.get_y', ['id'], 1, ([id]) => target(id, 'label.get_y')?.y ?? NaN);
 fn('label.get_text', ['id'], 1, ([id]) => target(id, 'label.get_text')?.text ?? null);
+
+// ------------------------------------------------------------------ lines
+
+const EXTENDS: readonly LineExtend[] = ['none', 'left', 'right', 'both'];
+const LINE_STYLES: readonly LineDrawStyle[] = ['solid', 'dashed', 'dotted'];
+
+for (const e of EXTENDS) CONSTANTS.set(`extend.${e}`, e);
+for (const s of LINE_STYLES) CONSTANTS.set(`line.style_${s}`, s);
+
+const DEFAULT_LINE_COLOR = '#2962ff';
+
+function widthOf(v: unknown): number {
+  const n = num(v);
+  return n === n ? Math.max(1, Math.min(20, Math.round(n))) : 1;
+}
+
+/** The line a call refers to, or null for na (calls on na do nothing, and getters return na). */
+function lineTarget(id: unknown, name: string): Line | null {
+  if (isNa(id)) return null;
+  if (id instanceof Line) return id;
+  throw new BuiltinError(`${name}: the first argument must be a line`);
+}
+
+/** Adds a line to the script's list; past max_lines_count the oldest goes. */
+function keepLine(line: Line, rt: Runtime): Line {
+  rt.lines.push(line);
+  while (rt.lines.length > rt.maxLines) rt.lines.shift()!.deleted = true;
+  return line;
+}
+
+fn(
+  'line.new',
+  ['x1', 'y1', 'x2', 'y2', 'xloc', 'extend', 'color', 'style', 'width', 'force_overlay'],
+  4,
+  ([x1, y1, x2, y2, xloc, extend, color, style, width], _state, rt: Runtime) => {
+    const where = choice(xloc, XLOCS, 'bar_index', 'xloc', 'line.new');
+    return keepLine(
+      new Line(
+        xOf(x1, where),
+        num(y1),
+        xOf(x2, where),
+        num(y2),
+        where,
+        choice(extend, EXTENDS, 'none', 'extend', 'line.new'),
+        colorOf(color, DEFAULT_LINE_COLOR),
+        choice(style, LINE_STYLES, 'solid', 'style', 'line.new'),
+        widthOf(given(width) ? width : 1),
+      ),
+      rt,
+    );
+  },
+  { mutates: true },
+);
+
+fn(
+  'line.copy',
+  ['id'],
+  1,
+  ([id], _s, rt) => {
+    const line = lineTarget(id, 'line.copy');
+    return line ? keepLine(line.copy(), rt) : NaN;
+  },
+  { mutates: true },
+);
+
+fn(
+  'line.delete',
+  ['id'],
+  1,
+  ([id], _s, rt) => {
+    const line = lineTarget(id, 'line.delete');
+    if (line && !line.deleted) {
+      line.deleted = true;
+      const at = rt.lines.indexOf(line);
+      if (at >= 0) rt.lines.splice(at, 1);
+    }
+    return NaN;
+  },
+  { mutates: true },
+);
+
+/** Defines a line.set_* function: `apply` changes the line from the arguments after the id. */
+function lineSetter(name: string, params: string[], apply: (line: Line, args: unknown[]) => void): void {
+  fn(
+    `line.${name}`,
+    ['id', ...params],
+    params.length + 1,
+    ([id, ...args]) => {
+      const line = lineTarget(id, `line.${name}`);
+      if (line) apply(line, args);
+      return NaN;
+    },
+    { mutates: true },
+  );
+}
+
+lineSetter('set_x1', ['x'], (l, [x]) => {
+  l.x1 = xOf(x, l.xloc);
+});
+lineSetter('set_y1', ['y'], (l, [y]) => {
+  l.y1 = num(y);
+});
+lineSetter('set_x2', ['x'], (l, [x]) => {
+  l.x2 = xOf(x, l.xloc);
+});
+lineSetter('set_y2', ['y'], (l, [y]) => {
+  l.y2 = num(y);
+});
+lineSetter('set_xy1', ['x', 'y'], (l, [x, y]) => {
+  l.x1 = xOf(x, l.xloc);
+  l.y1 = num(y);
+});
+lineSetter('set_xy2', ['x', 'y'], (l, [x, y]) => {
+  l.x2 = xOf(x, l.xloc);
+  l.y2 = num(y);
+});
+lineSetter('set_xloc', ['x1', 'x2', 'xloc'], (l, [x1, x2, xloc]) => {
+  l.xloc = choice(xloc, XLOCS, l.xloc, 'xloc', 'line.set_xloc');
+  l.x1 = xOf(x1, l.xloc);
+  l.x2 = xOf(x2, l.xloc);
+});
+lineSetter('set_color', ['color'], (l, [color]) => {
+  l.color = color instanceof Color ? color.css() : null;
+});
+lineSetter('set_width', ['width'], (l, [width]) => {
+  l.width = widthOf(width);
+});
+lineSetter('set_style', ['style'], (l, [style]) => {
+  l.style = choice(style, LINE_STYLES, l.style, 'style', 'line.set_style');
+});
+lineSetter('set_extend', ['extend'], (l, [extend]) => {
+  l.extend = choice(extend, EXTENDS, l.extend, 'extend', 'line.set_extend');
+});
+
+fn('line.get_x1', ['id'], 1, ([id]) => lineTarget(id, 'line.get_x1')?.x1 ?? NaN);
+fn('line.get_y1', ['id'], 1, ([id]) => lineTarget(id, 'line.get_y1')?.y1 ?? NaN);
+fn('line.get_x2', ['id'], 1, ([id]) => lineTarget(id, 'line.get_x2')?.x2 ?? NaN);
+fn('line.get_y2', ['id'], 1, ([id]) => lineTarget(id, 'line.get_y2')?.y2 ?? NaN);
