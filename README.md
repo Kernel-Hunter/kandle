@@ -30,7 +30,7 @@
 ## What is different
 
 - **Free, no sign-up, in your browser.** There is no account and no server of ours. Charts, scripts and keys stay in local storage.
-- **Live exchange data with no key.** Binance, Coinbase, Bybit, OKX and Kraken stream straight to your browser.
+- **Live exchange data with no key.** Binance, Coinbase, Bybit, OKX and Kraken stream straight to your browser. Blofin, MEXC and Hyperliquid perpetuals load from a [CCXT HTTP API](docs/ccxt.md).
 - **Your AI agent can draw on your chart.** `kandle-mcp` has 28 tools: read candles and indicators, draw levels and Fibonacci retracements, set alerts, run scripts, take screenshots. You watch it happen.
 - **Scripts with `ta.*` functions.** Write indicators and strategies in Kandle Script (`ta.sma`, `ta.ema`, `ta.rsi`, `ta.crossover` and more) in the editor under the chart.
 - **Backtests you can repeat without a browser.** `pnpm backtest` runs a strategy on a CSV file and writes `trades.csv` and `summary.json`. See [examples/backtest](examples/backtest).
@@ -180,7 +180,7 @@ Settings: `--port` or `KANDLE_PORT` (default 7457, change the port in the Agent 
 
 ## Features
 
-- **Live crypto with no key.** Binance, Coinbase, Bybit, OKX and Kraken, with history over REST and updates over websockets.
+- **Live crypto with no key.** Binance, Coinbase, Bybit, OKX and Kraken, with history over REST and updates over websockets. Blofin, MEXC and Hyperliquid perpetuals come from a CCXT HTTP API. See [CCXT perpetuals](docs/ccxt.md).
 - **Stocks, ETFs and forex.** Twelve Data, Alpaca or Polygon with your own free API key, or your own [CSV files](#csv-import).
 - **36 indicators and the usual drawing tools.** Ichimoku Cloud, a volume profile, trend lines, channels, Fibonacci retracement, price ranges and notes.
 - **Your own scripts.** Write indicators in Kandle Script in an editor under the chart, with 16 examples and `request.security`. See [Scripts](#scripts).
@@ -229,7 +229,7 @@ Keys stay in your browser and only go to that provider's API.
 
 <br>
 
-- Live crypto candles from Binance, Coinbase, Bybit, OKX and Kraken public market data, with no key. History loads over REST and updates stream over websockets.
+- Live crypto candles from Binance, Coinbase, Bybit, OKX and Kraken public market data, with no key. History loads over REST and updates stream over websockets. Blofin, MEXC and Hyperliquid perpetuals load from a CCXT HTTP API and refresh on a short poll. See [CCXT perpetuals](docs/ccxt.md).
 - US and global stocks, ETFs and forex from Twelve Data, Alpaca or Polygon with your own free API key. See [Data sources](#data-sources).
 - Your own OHLCV data from a CSV file, kept in your browser. See [CSV import](#csv-import). Your own trades from a CSV file can be shown on top as arrows, see [Importing your trades](#importing-your-trades).
 - Symbol search for the chosen source, with Crypto, Stock, ETF, Forex, Index and CSV badges.
@@ -298,10 +298,25 @@ Click **Data** in the top bar to see every source, add keys and test them. In sy
 | Bybit | Crypto | No | Live |
 | OKX | Crypto | No | Live |
 | Kraken | Crypto | No | Live. History is limited to the latest 720 bars per timeframe. |
+| Blofin | Crypto perpetuals | No | Polled every few seconds from a CCXT HTTP API |
+| MEXC | Crypto perpetuals | No | Polled every few seconds from a CCXT HTTP API |
+| Hyperliquid | Crypto perpetuals | No | Polled every few seconds from a CCXT HTTP API |
+| CCXT | Crypto perpetuals (Blofin) | No | Same API. `source=ccxt&exchange=` picks Blofin, MEXC or Hyperliquid |
 | Twelve Data | Stocks, ETFs, forex, crypto | Free key | Live for the symbols your plan streams, otherwise refreshed once a minute |
 | Alpaca | US stocks and ETFs | Free key ID and secret | Live from the IEX feed (volume covers IEX trades only) |
 | Polygon | Stocks, ETFs, forex, crypto, indices | Free key | End of day on the free plan, marked Delayed |
 | CSV | Your own data | No | Never. See [CSV import](#csv-import) |
+
+### CCXT perpetuals
+
+Blofin, MEXC and Hyperliquid load perpetual swaps from a CCXT HTTP API. There is no key in the browser. The API base is the `ccxtApi` query parameter, or `VITE_CCXT_API_BASE` when you build, or `/api/ccxt` on the same origin. `BASE_PATH=/kandle/` does not prefix that path.
+
+```
+?symbol=BTC-USDT&source=blofin&tf=5m
+?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=30m
+```
+
+`BTC/USDT` and `BTCUSDT` both open `BTC-USDT`. Scrolling left loads older bars. The latest bar is polled every few seconds, and that poll stops when the symbol or timeframe changes. `ccxt` with no `exchange` is Blofin. Share links, `?embed=1` and `kandle-mcp` (`set_symbol`, `set_timeframe`, `draw`, `screenshot`, `get_share_link`) use these source ids like any other exchange. The wire format for an embed that already contains entry, stop, target and invalidation lines is in [docs/ccxt.md](docs/ccxt.md).
 
 Free keys:
 
@@ -641,6 +656,7 @@ Click **Watchlist** (or press `Alt+W`) to show the list on the right of the char
 Each row keeps its own data source, and the change it shows depends on that source:
 
 - Binance, Coinbase, Bybit, OKX and Kraken: the last trade and the change over the last 24 hours (a rolling window, not since midnight), streamed live. Kandle opens one websocket per exchange for all of its symbols.
+- Blofin, MEXC, Hyperliquid and CCXT: the change since the previous daily close, refreshed about every 30 seconds from the CCXT HTTP API.
 - Twelve Data, Alpaca and Polygon: the change since the previous daily close. Kandle reads the last two daily bars every 10 minutes on Twelve Data, every 2 minutes on Alpaca and every 30 minutes on Polygon, one request at a time, to stay within the free plans. When a chart on screen shows the same symbol, the row follows that chart's live price.
 - CSV: the last close of the imported data against the bar before it.
 
@@ -667,7 +683,8 @@ https://kernel-hunter.github.io/kandle/?symbol=ETHUSDT&source=binance&tf=4h&ind=
 | Key | Value | Default |
 |---|---|---|
 | `symbol` | Required. `ETHUSDT`, `ETH/USDT` and `ETH-USDT` all work | |
-| `source` | `binance`, `coinbase`, `bybit`, `okx` or `kraken` | `binance` |
+| `source` | A source id, including `blofin`, `mexc`, `hyperliquid` and `ccxt` | `binance` |
+| `exchange` | With `source=ccxt`: `blofin` (default), `mexc` or `hyperliquid` | `blofin` |
 | `tf` | `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w` | `1h` |
 | `ind` | Comma list. `RSI` uses the default length, `EMA:20:50` sets lengths | none |
 | `type` | `candles`, `hollow_candles`, `bars`, `line`, `area`, `heikin_ashi` | your own |
@@ -687,7 +704,7 @@ Put a live chart on a blog, docs page or any site that allows iframes. Open Shar
 
 The embed shows the chart with its indicators and drawings, and the other charts of a layout if the link has them. Viewers can pan, zoom and use the crosshair. A footer shows the symbol, timeframe and last price, and **Open in Kandle** opens the same chart in a new tab as a normal share link. `width="100%"` fills the column. [docs/embed-example.html](docs/embed-example.html) is a minimal page with one embed.
 
-An embed URL is a share link with `?embed=1` before the `#`. The chart stays in the fragment in the same format, so the query is the only part a server sees and it says nothing about the chart. Add `&theme=light` or `&theme=dark` to fix the colors; without it the embed follows the viewer's system setting.
+An embed URL is a share link with `?embed=1` before the `#`. The chart stays in the fragment in the same format, so the query is the only part a server sees and it says nothing about the chart. Add `&theme=light` or `&theme=dark` to fix the colors; without it the embed follows the viewer's system setting. [docs/ccxt.md](docs/ccxt.md) is the exact `#s=` JSON for a Blofin, MEXC or Hyperliquid embed that already has horizontal lines and text labels (entry, stop, targets, trigger, invalidation).
 
 <details>
 <summary><b>What an embed leaves out, and why framing is limited to embeds</b></summary>

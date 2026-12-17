@@ -1,0 +1,232 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CcxtSource,
+  ccxtApiBase,
+  ccxtTimeframe,
+  classifyCcxt,
+  createCcxtSources,
+  isCcxtExchangeId,
+  mergeCcxtTicker,
+  normalizeCcxtBase,
+  normalizeCcxtSymbol,
+  parseCcxtExchanges,
+  parseCcxtMarkets,
+  parseCcxtOhlcv,
+  parseCcxtTicker,
+  resolveCcxtSourceParam,
+} from '../src/data/ccxt';
+import { RateLimitError } from '../src/data/http';
+import { decodeShareHash, encodeShared, toWire } from '../src/share/codec';
+import { fakeFetch } from './helpers';
+
+// The share codec reads drawing and indicator catalogs, which import the chart engine.
+vi.mock('klinecharts', () => ({ registerIndicator: vi.fn(), registerOverlay: vi.fn() }));
+
+const MARKETS = {
+  exchange: 'blofin',
+  markets: [
+    { symbol: 'BTC-USDT', base: 'BTC', quote: 'USDT', type: 'swap', active: true, tickSize: '0.1', stepSize: '0.001' },
+    { symbol: 'ETH-USDT', base: 'ETH', quote: 'USDT', type: 'spot', active: true },
+    { symbol: 'OLD-USDT', base: 'OLD', quote: 'USDT', type: 'swap', active: false },
+    { symbol: 'SOL-USDT', base: 'SOL', quote: 'USDT', type: 'swap', active: true },
+  ],
+};
+
+const BARS = [
+  [1_000_000, 3, 3, 3, 3, 3],
+  [400_000, 1, 1, 1, 1, 1],
+  [700_000, 2, 2.5, 1.5, 2, 4],
+  [700_000, 2, 3, 1.5, 2.2, 5],
+];
+
+describe('CCXT HTTP parsing', () => {
+  it('reads the exchange list and its default', () => {
+    expect(parseCcxtExchanges({ exchanges: ['Blofin', 'mexc', 'hyperliquid'], default: 'blofin' })).toEqual({
+      exchanges: ['blofin', 'mexc', 'hyperliquid'],
+      defaultExchange: 'blofin',
+    });
+    expect(parseCcxtExchanges({ exchanges: ['mexc'], default: 'nope' }).defaultExchange).toBe('mexc');
+    expect(isCcxtExchangeId('blofin')).toBe(true);
+    expect(isCcxtExchangeId('binance')).toBe(false);
+  });
+
+  it('keeps active swap markets and reads a tick size', () => {
+    expect(parseCcxtMarkets(MARKETS, 'Blofin').map((s) => s.symbol)).toEqual(['BTC-USDT', 'SOL-USDT']);
+    expect(parseCcxtMarkets(MARKETS, 'Blofin')[0]).toMatchObject({ base: 'BTC', quote: 'USDT', pricePrecision: 1, volumePrecision: 3, market: 'crypto', exchange: 'Blofin' });
+  });
+
+  it('sorts candles, drops duplicate timestamps and reads a ticker', () => {
+    expect(parseCcxtOhlcv({ ohlcv: BARS }).map((c) => [c.time, c.close, c.volume])).toEqual([
+      [400_000, 1, 1],
+      [700_000, 2.2, 5],
+      [1_000_000, 3, 3],
+    ]);
+    expect(parseCcxtTicker({ last: 46150, bid: 46149.5, ask: null, timestamp: 1_700_000_000_000 })).toEqual({ last: 46150, bid: 46149.5, timestamp: 1_700_000_000_000 });
+    expect(ccxtTimeframe('30m')).toBe('30m');
+    expect(ccxtTimeframe('1D')).toBe('1d');
+    expect(ccxtTimeframe('1W')).toBe('1w');
+  });
+
+  it('maps ccxt links onto blofin, mexc and hyperliquid', () => {
+    expect(resolveCcxtSourceParam('ccxt', null)).toEqual({ id: 'blofin' });
+    expect(resolveCcxtSourceParam('ccxt', 'BLOFIN')).toEqual({ id: 'blofin' });
+    expect(resolveCcxtSourceParam('CCXT', 'mexc')).toEqual({ id: 'mexc' });
+    expect(resolveCcxtSourceParam('hyperliquid', 'mexc')).toEqual({ id: 'hyperliquid' });
+    expect(resolveCcxtSourceParam('ccxt', 'nope')).toEqual({ error: expect.stringMatching(/not one of blofin, mexc, hyperliquid/) });
+    expect(normalizeCcxtSymbol('btc/usdt')).toBe('BTC-USDT');
+    expect(normalizeCcxtSymbol('BTCUSDT')).toBe('BTC-USDT');
+    expect(normalizeCcxtSymbol('BTC-USDC:USDC')).toBe('BTC-USDC:USDC');
+  });
+
+  it('resolves the API base from the query, then the build value, then /api/ccxt', () => {
+    expect(normalizeCcxtBase('https://charts.example/ccxt/')).toBe('https://charts.example/ccxt');
+    expect(normalizeCcxtBase('//charts.example')).toBeNull();
+    expect(normalizeCcxtBase('javascript:alert(1)')).toBeNull();
+    expect(ccxtApiBase('?ccxtApi=https://query.test/ccxt/', 'https://env.test/ignored')).toBe('https://query.test/ccxt');
+    expect(ccxtApiBase('?embed=1&ccxtApi=/custom/api/', 'https://env.test/ccxt')).toBe('/custom/api');
+    expect(ccxtApiBase('', 'https://env.test/ccxt/')).toBe('https://env.test/ccxt');
+    expect(ccxtApiBase('?embed=1', '')).toBe('/api/ccxt');
+    expect(ccxtApiBase('?ccxtApi=javascript:alert(1)', '')).toBe('/api/ccxt');
+  });
+
+  it('classifies error bodies, including a 200 that still reports an error', () => {
+    expect(classifyCcxt(429, { error: 'slow down' }, 'Blofin')?.kind).toBe('rate');
+    expect(classifyCcxt(404, {}, 'Blofin')).toMatchObject({ kind: 'not-found' });
+    expect(classifyCcxt(200, { error: 'symbol not found' }, 'MEXC')?.message).toBe('MEXC: symbol not found');
+    expect(classifyCcxt(200, { ohlcv: [] })).toBeNull();
+  });
+
+  it('applies the last price to the current bar and opens the next one', () => {
+    const bars = [{ time: 60_000, open: 7, high: 9, low: 6, close: 8, volume: 4 }];
+    expect(mergeCcxtTicker(bars, { last: 10, timestamp: 90_000 }, '1m')).toEqual([{ time: 60_000, open: 7, high: 10, low: 6, close: 10, volume: 4 }]);
+    expect(mergeCcxtTicker(bars, { last: 11, timestamp: 120_000 }, '1m')).toEqual([
+      bars[0],
+      { time: 120_000, open: 11, high: 11, low: 11, close: 11, volume: 0 },
+    ]);
+    expect(mergeCcxtTicker(bars, { last: 1, timestamp: 0 }, '1m')).toEqual(bars);
+    expect(bars[0].close).toBe(8);
+  });
+});
+
+describe('CcxtSource', () => {
+  it('loads swap markets once, then finds a symbol with or without separators', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ body: MARKETS }));
+    const source = new CcxtSource({ fetch, apiBase: 'https://ccxt.test', id: 'blofin', name: 'Blofin', exchange: 'blofin' });
+    expect((await source.listSymbols()).map((s) => s.symbol)).toEqual(['BTC-USDT', 'SOL-USDT']);
+    expect(await source.getSymbol('btcusdt')).toMatchObject({ symbol: 'BTC-USDT', pricePrecision: 1 });
+    expect(await source.getSymbol('NOPE')).toBeNull();
+    await source.listSymbols();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].pathname).toBe('/markets');
+    expect(calls[0].searchParams.get('exchange')).toBe('blofin');
+  });
+
+  it('requests the latest bars, then the previous page with until and since', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ body: { ohlcv: BARS } }));
+    const source = new CcxtSource({ fetch, apiBase: 'https://ccxt.test', exchange: 'mexc', id: 'mexc', name: 'MEXC' });
+    const latest = await source.fetchCandles('BTC-USDT', '5m', { limit: 5000 });
+    expect(latest.map((c) => c.time)).toEqual([400_000, 700_000, 1_000_000]);
+    expect(calls[0].searchParams.get('limit')).toBe('500');
+    expect(calls[0].searchParams.get('timeframe')).toBe('5m');
+    expect(calls[0].searchParams.get('exchange')).toBe('mexc');
+    expect(calls[0].searchParams.has('until')).toBe(false);
+
+    const older = await source.fetchCandles('BTC-USDT', '5m', { before: 1_000_000, limit: 2 });
+    expect(older.map((c) => c.time)).toEqual([400_000, 700_000]);
+    expect(calls[1].searchParams.get('until')).toBe('1000000');
+    expect(calls[1].searchParams.get('since')).toBe(String(1_000_000 - 2 * 5 * 60_000));
+    expect(calls[1].searchParams.get('symbol')).toBe('BTC-USDT');
+  });
+
+  it('sends each registered exchange, and uses Blofin for the generic source', async () => {
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.pathname.endsWith('/ticker')) return { body: { last: 1, timestamp: 60_000 } };
+      return { body: { ohlcv: [[60_000, 1, 1, 1, 1, 1]] } };
+    });
+    const sources = createCcxtSources({ fetch, apiBase: 'https://ccxt.test' });
+    expect(sources.map((s) => s.id)).toEqual(['blofin', 'mexc', 'hyperliquid', 'ccxt']);
+    await sources[2].fetchCandles('BTC-USDT', '1h', { limit: 1 });
+    expect(calls[0].searchParams.get('exchange')).toBe('hyperliquid');
+    expect(calls[0].searchParams.get('timeframe')).toBe('1h');
+    await sources[3].fetchTicker('BTC-USDT');
+    expect(calls[1].pathname).toBe('/ticker');
+    expect(calls[1].searchParams.get('exchange')).toBe('blofin');
+  });
+
+  it('reads ccxtApi from the page when the source has no fixed base', async () => {
+    vi.stubGlobal('window', { location: { search: '?embed=1&ccxtApi=https://from-query.test/v1/' } });
+    try {
+      const { fetch, calls } = fakeFetch(() => ({ body: { markets: [] } }));
+      await new CcxtSource({ fetch, id: 'blofin', name: 'Blofin', exchange: 'blofin' }).listSymbols();
+      expect(calls[0].origin + calls[0].pathname).toBe('https://from-query.test/v1/markets');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('surfaces rate limits and a missing symbol', async () => {
+    const limited = fakeFetch(() => ({ status: 429, body: { error: 'slow down' } }));
+    const err = await new CcxtSource({ fetch: limited.fetch, apiBase: 'https://ccxt.test', now: () => 0 }).fetchCandles('BTC-USDT', '1m').catch((e) => e);
+    expect(err).toBeInstanceOf(RateLimitError);
+    const missing = fakeFetch(() => ({ status: 200, body: { error: 'symbol not found' } }));
+    const msg = await new CcxtSource({ fetch: missing.fetch, apiBase: 'https://ccxt.test', name: 'Blofin' }).fetchCandles('NOPE', '1m').catch((e) => e);
+    expect(msg).toMatchObject({ message: 'Blofin: symbol not found' });
+  });
+
+  it('polls ohlcv and ticker, then stops when unsubscribed', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const { fetch } = fakeFetch(() => {
+        calls += 1;
+        if (calls % 2 === 1) return { body: { ohlcv: [[60_000, 7, 9, 6, 8, 4]] } };
+        return { body: { last: 10, bid: 9.5, ask: 10.5, timestamp: 90_000 } };
+      });
+      const statuses: string[] = [];
+      const got: number[] = [];
+      const stop = new CcxtSource({ fetch, apiBase: 'https://ccxt.test', pollMs: 1000 }).subscribe('BTC-USDT', '1m', (c) => got.push(c.close), { onStatus: (s) => statuses.push(s) });
+      expect(statuses).toEqual(['polling']);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(got).toEqual([10]);
+      expect(calls).toBe(2);
+      stop();
+      expect(statuses.at(-1)).toBe('closed');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('round-trips an embed payload of horizontal lines and text labels', async () => {
+    const time = 1_735_689_600_000;
+    const chart = {
+      source: 'blofin',
+      symbol: 'BTC-USDT',
+      timeframe: '5m' as const,
+      drawings: [
+        { name: 'horizontalStraightLine', points: [{ timestamp: time, value: 46150 }], text: 'Entry' },
+        { name: 'horizontalStraightLine', points: [{ timestamp: time, value: 45500 }], text: 'SL' },
+        { name: 'horizontalStraightLine', points: [{ timestamp: time, value: 47000 }], text: 'TP1' },
+        { name: 'horizontalStraightLine', points: [{ timestamp: time, value: 47800 }], text: 'TP2' },
+        { name: 'horizontalStraightLine', points: [{ timestamp: time, value: 46220 }], text: 'Trigger' },
+        { name: 'horizontalStraightLine', points: [{ timestamp: time, value: 45000 }], text: 'Invalidation' },
+        { name: 'textNote', points: [{ timestamp: time, value: 46150 }], text: 'Entry' },
+      ],
+    };
+    expect(toWire(chart).d).toEqual([
+      ['horizontalStraightLine', [time, 46150], 'Entry'],
+      ['horizontalStraightLine', [time, 45500], 'SL'],
+      ['horizontalStraightLine', [time, 47000], 'TP1'],
+      ['horizontalStraightLine', [time, 47800], 'TP2'],
+      ['horizontalStraightLine', [time, 46220], 'Trigger'],
+      ['horizontalStraightLine', [time, 45000], 'Invalidation'],
+      ['textNote', [time, 46150], 'Entry'],
+    ]);
+    const payload = await encodeShared(chart, false);
+    expect(payload.startsWith('j')).toBe(true);
+    const decoded = await decodeShareHash(`#s=${payload}`);
+    expect(decoded.chart).toMatchObject(chart);
+    expect(decoded.notes).toEqual([]);
+  });
+});

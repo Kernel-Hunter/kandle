@@ -1,0 +1,156 @@
+# CCXT perpetuals
+
+Kandle can chart perpetual swaps from a read-only CCXT HTTP API. Blofin, MEXC and Hyperliquid are built in. The `ccxt` source is Blofin.
+
+No API key is stored in the browser. The chart only sends GET requests.
+
+## API base
+
+The base URL is chosen in this order:
+
+1. The `ccxtApi` query parameter on the page (`?ccxtApi=https://example.com/ccxt` or `?ccxtApi=/api/ccxt`).
+2. `VITE_CCXT_API_BASE` at build time.
+3. `/api/ccxt`.
+
+The default is an absolute path. A subpath build (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the same origin, so the page and the API can share an origin and avoid browser CORS.
+
+`ccxtApi` must be an `http` or `https` URL, or a path on this origin. A value with a user, password, or a protocol-relative `//host` is ignored.
+
+## HTTP contract
+
+`{base}` is the base URL above, with no trailing slash.
+
+`GET {base}/exchanges`
+
+```json
+{"exchanges": ["blofin", "mexc", "hyperliquid"], "default": "blofin"}
+```
+
+The chart's sources already name their exchange, so it loads markets directly. The route is the discovery document for the same backend.
+
+`GET {base}/markets?exchange=blofin`
+
+```json
+{"exchange": "blofin", "markets": [{"symbol": "BTC-USDT", "base": "BTC", "quote": "USDT", "type": "swap", "active": true}]}
+```
+
+Only `type: "swap"` is listed. `active: false` is skipped. A missing `type` is kept. Optional `pricePrecision` / `tickSize` and `volumePrecision` / `stepSize` set the price scale. Without them the chart uses 2 and 4 decimals.
+
+`GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&timeframe=5m&limit=500&since=<ms>&until=<ms>`
+
+```json
+{"exchange": "blofin", "symbol": "BTC-USDT", "timeframe": "5m", "ohlcv": [[1735689600000, 46100, 46200, 46050, 46150, 12.5]]}
+```
+
+Rows are `[timestamp_ms, open, high, low, close, volume]`, sorted ascending. Duplicate timestamps keep the later row.
+
+Timeframes sent to the API are `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w`. In Kandle the ids are `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1D`, `1W` (the buttons read 1H, 4H, 1D, 1W).
+
+The latest page omits `since` and `until` and should be the most recent `limit` bars (at most 500). Scrolling left asks for the previous page:
+
+- `until` is the open time of the oldest bar already on the chart. It is exclusive: bars at that time are dropped.
+- `since` is `until - limit * bar_ms`, so a backend that returns bars forward from `since` still fills that page.
+
+An empty list means there is no older history.
+
+`GET {base}/ticker?exchange=blofin&symbol=BTC-USDT`
+
+```json
+{"exchange": "blofin", "symbol": "BTC-USDT", "last": 46150.0, "bid": 46149.5, "ask": 46150.5, "timestamp": 1735689660000}
+```
+
+`last` and `timestamp` (milliseconds) are required.
+
+The open chart polls `/ohlcv?limit=2` and `/ticker` every few seconds, folds `last` into the current bar, and stops that poll when the symbol or timeframe changes. HTTP 429 backs off. A JSON body with `error` or `message` is shown on the chart, including when the status is 200.
+
+## Links
+
+Readable links (no drawings):
+
+```
+?symbol=BTC-USDT&source=blofin&tf=5m
+?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=30m
+?symbol=BTC/USDT&source=hyperliquid&tf=1H
+```
+
+`source=ccxt` with no `exchange`, or with `exchange=blofin`, opens Blofin. `exchange` is only applied when `source=ccxt`. `BTC/USDT`, `BTC_USDT` and `BTCUSDT` become `BTC-USDT`.
+
+`tf` accepts the id or the button label in any case: `30m`, `1h`, `1H`, `1d`, `1D`, `1w`, `1W`.
+
+Agents use the same ids with `kandle-mcp`: `set_symbol` `exchange` is `blofin`, `mexc`, `hyperliquid` or `ccxt`, and `set_timeframe` accepts `30m`. `draw`, `screenshot` and `get_share_link` (with `embed: true`) work on these sources the same way as on Binance. These sources need no key, including inside `?embed=1`.
+
+## Embed a chart that already has levels
+
+An embed is the page with `?embed=1` and the chart in the hash. Add `&theme=light` or `&theme=dark` to fix the colors. Add `&ccxtApi=` when the API is not the default `/api/ccxt`.
+
+```
+https://example.com/kandle/?embed=1#s=<payload>
+```
+
+`<payload>` is `j` plus base64url of the UTF-8 JSON below, or `z` plus base64url of that JSON compressed with raw deflate. `j` needs no compression. Base64url uses `-` and `_` and no `=` padding.
+
+The JSON is format version 1:
+
+| Key | Meaning |
+| --- | --- |
+| `v` | `1` |
+| `s` | Source id: `blofin`, `mexc`, `hyperliquid` or `ccxt` |
+| `y` | Symbol, such as `BTC-USDT` |
+| `t` | Timeframe id: `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1D`, `1W` |
+| `d` | Drawings. Each row is `[overlay, [time, price, ...], text]` |
+
+Overlay names:
+
+| Drawing | Overlay name | Points |
+| --- | --- | --- |
+| Horizontal line | `horizontalStraightLine` | One `[time_ms, price]`. The line spans the chart. The text is kept on the drawing. |
+| Text label | `textNote` | One `[time_ms, price]`. The text is drawn on the chart. |
+
+Use a timestamp near the latest bar for each label so the note sits on the candles in view. The same timestamp can anchor the horizontal line.
+
+A setup with entry, stop, two targets, a trigger and an invalidation is twelve numbers and six labels: one horizontal line and one text note per level.
+
+```json
+{
+  "v": 1,
+  "s": "blofin",
+  "y": "BTC-USDT",
+  "t": "5m",
+  "d": [
+    ["horizontalStraightLine", [1735689600000, 46150], "Entry"],
+    ["textNote", [1735689600000, 46150], "Entry"],
+    ["horizontalStraightLine", [1735689600000, 45500], "SL"],
+    ["textNote", [1735689600000, 45500], "SL"],
+    ["horizontalStraightLine", [1735689600000, 47000], "TP1"],
+    ["textNote", [1735689600000, 47000], "TP1"],
+    ["horizontalStraightLine", [1735689600000, 47800], "TP2"],
+    ["textNote", [1735689600000, 47800], "TP2"],
+    ["horizontalStraightLine", [1735689600000, 46220], "Trigger"],
+    ["textNote", [1735689600000, 46220], "Trigger"],
+    ["horizontalStraightLine", [1735689600000, 45000], "Invalidation"],
+    ["textNote", [1735689600000, 45000], "Invalidation"]
+  ]
+}
+```
+
+```python
+import base64, json
+
+def b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+def embed_url(page: str, symbol: str, timeframe: str, levels: list[dict], source: str = "blofin", theme: str | None = None) -> str:
+    """levels: {"label": "Entry", "price": 46150.0, "time": 1735689600000}."""
+    drawings = []
+    for level in levels:
+        point = [level["time"], level["price"]]
+        drawings.append(["horizontalStraightLine", point, level["label"]])
+        drawings.append(["textNote", point, level["label"]])
+    wire = {"v": 1, "s": source, "y": symbol, "t": timeframe, "d": drawings}
+    payload = "j" + b64url(json.dumps(wire, separators=(",", ":")).encode())
+    query = "embed=1" + (f"&theme={theme}" if theme else "")
+    base = page.split("#", 1)[0].split("?", 1)[0]
+    return f"{base}?{query}#s={payload}"
+```
+
+`timeframe` in that JSON is the id (`5m`, `1h`, `1D`), not the button label `1H`. `get_share_link` with `embed: true` returns the same kind of URL for the chart that is open, including drawings already on it.

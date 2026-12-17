@@ -2,6 +2,7 @@ import { AlpacaSource } from './alpaca';
 import { BinanceSource } from './binance';
 import { BybitSource } from './bybit';
 import { CoinbaseSource } from './coinbase';
+import { createCcxtSources } from './ccxt';
 import { CsvSource } from './csv';
 import { keyStore } from './keys';
 import { KrakenSource } from './kraken';
@@ -19,6 +20,7 @@ export const SOURCES: readonly DataSource[] = [
   new BybitSource(),
   new OkxSource(),
   new KrakenSource(),
+  ...createCcxtSources(),
   new TwelveDataSource(),
   new AlpacaSource(),
   new PolygonSource(),

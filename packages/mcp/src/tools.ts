@@ -24,7 +24,7 @@ export const DRAWING_TYPES = [
 ] as const;
 
 /** Data source ids, matching SOURCES in src/data/sources.ts. */
-export const EXCHANGES = ['binance', 'coinbase', 'bybit', 'okx', 'kraken', 'twelvedata', 'alpaca', 'polygon', 'csv'] as const;
+export const EXCHANGES = ['binance', 'coinbase', 'bybit', 'okx', 'kraken', 'blofin', 'mexc', 'hyperliquid', 'ccxt', 'twelvedata', 'alpaca', 'polygon', 'csv'] as const;
 
 export const ALERT_CONDITIONS = ['crosses', 'crosses_up', 'crosses_down', 'touches'] as const;
 
@@ -71,7 +71,7 @@ export const schemas = {
       .max(40)
       .regex(/^[A-Za-z0-9._:/-]+$/, 'Symbols use letters, digits and . _ : / -')
       .describe('Market symbol such as BTCUSDT, ETH/USDT or BTC-USD'),
-    exchange: z.enum(EXCHANGES).optional().describe('Data source. Defaults to the chart\'s current exchange. twelvedata, alpaca and polygon need a key saved in Kandle. csv is data the user imported from a CSV file; its symbols are the dataset names shown in symbol search.'),
+    exchange: z.enum(EXCHANGES).optional().describe('Data source. Defaults to the chart\'s current exchange. blofin, mexc and hyperliquid are perpetual swaps from a CCXT HTTP API (ccxt is Blofin; symbols look like BTC-USDT). twelvedata, alpaca and polygon need a key saved in Kandle. csv is data the user imported from a CSV file; its symbols are the dataset names shown in symbol search.'),
     pane,
   }),
   set_timeframe: z.object({

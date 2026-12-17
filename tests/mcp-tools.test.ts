@@ -24,6 +24,8 @@ describe('tool schemas', () => {
 
   it('accepts valid input', () => {
     expect(schemas.set_symbol.parse({ symbol: 'BTC/USDT', exchange: 'binance', pane: 2 })).toEqual({ symbol: 'BTC/USDT', exchange: 'binance', pane: 2 });
+    expect(schemas.set_symbol.parse({ symbol: 'BTC-USDT', exchange: 'blofin' })).toEqual({ symbol: 'BTC-USDT', exchange: 'blofin' });
+    expect(schemas.set_symbol.parse({ symbol: 'BTC-USDT', exchange: 'ccxt' })).toEqual({ symbol: 'BTC-USDT', exchange: 'ccxt' });
     expect(schemas.set_timeframe.parse({ timeframe: '30m' })).toEqual({ timeframe: '30m' });
     expect(schemas.draw.parse({ type: 'fib', points: [{ time: 1, price: 2 }, { time: '2026-10-01', price: 3 }] }).type).toBe('fib');
     expect(schemas.set_layout.parse({ charts: 4, sync: { crosshair: true } }).charts).toBe(4);

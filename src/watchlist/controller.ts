@@ -40,12 +40,19 @@ export const BASIS_LABELS: Record<ChangeBasis, string> = {
  * requests to the same source. Charts share these providers' free-plan budgets (Twelve Data 8
  * a minute and 800 a day, Polygon 5 a minute, Alpaca 200 a minute), so the watchlist stays well
  * under them. Polygon's free plan is end-of-day data, so there is little point asking often.
+ * CCXT perpetuals share one HTTP API, so those rows can refresh more often.
  */
+const CCXT_POLL = { intervalMs: 30_000, spacingMs: 400 };
+
 export const POLL_PLAN: Record<string, { intervalMs: number; spacingMs: number }> = {
   twelvedata: { intervalMs: 10 * 60_000, spacingMs: 20_000 },
   polygon: { intervalMs: 30 * 60_000, spacingMs: 20_000 },
   alpaca: { intervalMs: 2 * 60_000, spacingMs: 2_000 },
   csv: { intervalMs: 60_000, spacingMs: 100 },
+  blofin: CCXT_POLL,
+  mexc: CCXT_POLL,
+  hyperliquid: CCXT_POLL,
+  ccxt: CCXT_POLL,
 };
 const DEFAULT_POLL = { intervalMs: 10 * 60_000, spacingMs: 20_000 };
 
