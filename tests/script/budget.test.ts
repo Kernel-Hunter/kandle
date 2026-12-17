@@ -5,6 +5,17 @@ import { CANDLES, compile, makeCandles } from './fixtures';
 
 const BTC_1H: SymbolContext = { ticker: 'BTCUSDT', period: '60', periodSeconds: 3600, mintick: 0.01, source: 'binance' };
 
+/**
+ * The operation count is deterministic, the wall clock is not. These tests run millions of real
+ * operations, so on a slow CI runner the 1 second clock limit can fire first and the run stops
+ * with the time message instead of the operation one. Tests about the operation count switch the
+ * clock limit off. The time limit itself is tested on its own below.
+ */
+function withoutClockLimit<T extends { budget: { timeLimitMs: number } }>(engine: T): T {
+  engine.budget.timeLimitMs = Infinity;
+  return engine;
+}
+
 // 300 x 300 = 90,000 iterations a bar: under the per-bar limit, but 400 bars of it is 36 million.
 const HEAVY = `indicator("Heavy")
 len = input.int(300, "Length")
@@ -16,7 +27,7 @@ plot(s)`;
 
 describe('script run budget', () => {
   it('stops a script that uses more than the budget across bars', () => {
-    const e = compile(HEAVY);
+    const e = withoutClockLimit(compile(HEAVY));
     const r = e.run(CANDLES);
     expect(r.error?.message).toMatch(/^Script stopped: it used more than 10,000,000 operations \(about [\d.]+ seconds\)\. Simplify loops\.$/);
     expect(r.error?.line).toBe(5);
@@ -26,7 +37,7 @@ describe('script run budget', () => {
   });
 
   it('does not spend the budget again on every update until something changes', () => {
-    const e = compile(HEAVY);
+    const e = withoutClockLimit(compile(HEAVY));
     const first = e.run(CANDLES);
     const again = e.run([...CANDLES, { ...CANDLES[CANDLES.length - 1], timestamp: CANDLES[CANDLES.length - 1].timestamp + 3_600_000 }]);
     expect(again.error).toBe(first.error);
@@ -40,14 +51,14 @@ describe('script run budget', () => {
   });
 
   it('counts loops inside request.security against the same budget', () => {
-    const e = compile(`indicator("x")
+    const e = withoutClockLimit(compile(`indicator("x")
 f() =>
     s = 0.0
     for i = 0 to 299
         for j = 0 to 299
             s += i * j
     s
-plot(request.security(syminfo.tickerid, "60", f()))`);
+plot(request.security(syminfo.tickerid, "60", f()))`));
     e.setSymbol(BTC_1H);
     const r = e.run(CANDLES);
     expect(r.error?.message).toMatch(/^Script stopped: it used more than/);
@@ -62,7 +73,7 @@ plot(request.security(syminfo.tickerid, "60", f()))`);
   });
 
   it('keeps the per-bar loop limit for loops that never end', () => {
-    const e = compile('indicator("x")\ni = 0\nwhile true\n    i += 1\nplot(i)');
+    const e = withoutClockLimit(compile('indicator("x")\ni = 0\nwhile true\n    i += 1\nplot(i)'));
     const r = e.run(CANDLES.slice(0, 3));
     expect(r.error?.message).toMatch(/Loop ran too many times/);
     expect(e.budget.used).toBe(1 + LOOP_LIMIT);
@@ -71,7 +82,7 @@ plot(request.security(syminfo.tickerid, "60", f()))`);
   it('leaves the example scripts far below the budget on 5,000 bars', () => {
     const bars = makeCandles(5000);
     for (const ex of EXAMPLES) {
-      const e = compile(ex.source);
+      const e = withoutClockLimit(compile(ex.source));
       const r = e.run(bars);
       expect(r.error, ex.name).toBeNull();
       expect(e.budget.used, ex.name).toBeLessThan(RUN_BUDGET / 1000);
