@@ -309,11 +309,11 @@ Click **Data** in the top bar to see every source, add keys and test them. In sy
 
 ### CCXT markets
 
-Blofin, MEXC and Hyperliquid load spot and perpetual markets from a CCXT HTTP API. There is no key in the browser. The API base is the `ccxtApi` query parameter, or `VITE_CCXT_API_BASE` when you build, or `/api/ccxt` on the same origin. `BASE_PATH=/kandle/` does not prefix that path. A same-origin API is what lets the chart use an exchange whose own REST API does not send browser CORS headers. KuCoin is one example.
+Kandle has no server of its own. Blofin, MEXC, Hyperliquid and any other CCXT exchange load only when you run a CCXT HTTP backend and point the chart at it. There is no key in the browser. The API base is a same-origin or localhost `ccxtApi` query (`/api/ccxt` or `http://127.0.0.1:8788/api/ccxt`), or `VITE_CCXT_API_BASE` when you build (the only way to set a remote `https://` backend), or `/api/ccxt` on the same origin. A shared link cannot set an external URL. `BASE_PATH=/kandle/` does not prefix that path. A same-origin API is what lets the chart use an exchange whose own REST API does not send browser CORS headers. KuCoin is one example.
 
 ```
 ?symbol=BTC-USDT&source=blofin&tf=5m
-?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=30m
+?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=15m
 ?symbol=BTC-USDT&source=ccxt&exchange=kucoin&tf=5m
 ```
 

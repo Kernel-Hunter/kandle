@@ -6,11 +6,12 @@ import type { Candle, DataSource, FetchCandlesOptions, FetchLike, SubscribeOptio
 /**
  * Spot and perpetual markets through a CCXT HTTP API.
  *
- * The chart calls a read-only JSON backend. The base URL is the `ccxtApi` query
- * parameter, then `VITE_CCXT_API_BASE`, then `/api/ccxt`. The default is an absolute
- * path, so a subpath build (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the
- * same origin. That matters for exchanges whose public REST API does not send
- * browser CORS headers (KuCoin is one): the page and the API share an origin.
+ * The chart calls a read-only JSON backend that you run yourself. Kandle has no server.
+ * The base URL is a same-origin or loopback `ccxtApi` query, then `VITE_CCXT_API_BASE`,
+ * then `/api/ccxt`. The default is an absolute path, so a subpath build
+ * (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the same origin. A shared link
+ * cannot set an external `https://` base. That matters for exchanges whose public REST
+ * API does not send browser CORS headers (KuCoin is one): the page and the API share an origin.
  *
  * Registered sources are `blofin` (the default exchange), `mexc`, `hyperliquid`,
  * and `ccxt` (also Blofin). `?source=ccxt&exchange=mexc` still selects MEXC.
@@ -39,7 +40,6 @@ const INTERVALS: Record<TimeframeId, string> = {
   '1m': '1m',
   '5m': '5m',
   '15m': '15m',
-  '30m': '30m',
   '1h': '1h',
   '4h': '4h',
   '1D': '1d',
@@ -152,16 +152,27 @@ export function isCcxtExchangeId(id: string): boolean {
   return canonicalCcxtExchangeId(id) !== null;
 }
 
-/** Turns a configured base into an origin plus path, or null when it is not a usable URL. */
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
+function originAndPath(url: URL): string | null {
+  if (url.username || url.password) return null;
+  const path = url.pathname.replace(/\/+$/, '');
+  return `${url.origin}${path === '/' ? '' : path}`;
+}
+
+/**
+ * A base URL from build-time configuration: an `http` or `https` URL, or a path on this origin.
+ * Protocol-relative `//host` values and credentials are rejected.
+ */
 export function normalizeCcxtBase(raw: string): string | null {
   const text = raw.trim();
   if (!text || text.length > 200) return null;
   if (/^https?:\/\//i.test(text)) {
     try {
-      const url = new URL(text);
-      if (url.username || url.password) return null;
-      const path = url.pathname.replace(/\/+$/, '');
-      return `${url.origin}${path === '/' ? '' : path}`;
+      return originAndPath(new URL(text));
     } catch {
       return null;
     }
@@ -171,6 +182,26 @@ export function normalizeCcxtBase(raw: string): string | null {
   return path.startsWith('/') && !path.startsWith('//') ? path : null;
 }
 
+/**
+ * A base URL from the `ccxtApi` query. A shared link must not be able to send the chart
+ * at an arbitrary server, so only a path on this origin, or an `http`/`https` URL on
+ * localhost, 127.0.0.1 or [::1], is accepted. Remote backends belong in `VITE_CCXT_API_BASE`.
+ */
+export function normalizeCcxtQueryBase(raw: string): string | null {
+  const text = raw.trim();
+  if (!text || text.length > 200 || text.startsWith('//')) return null;
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      if (!isLoopbackHost(url.hostname)) return null;
+      return originAndPath(url);
+    } catch {
+      return null;
+    }
+  }
+  return normalizeCcxtBase(text);
+}
+
 function windowSearch(): string {
   if (typeof window === 'undefined') return '';
   return window.location?.search ?? '';
@@ -178,13 +209,14 @@ function windowSearch(): string {
 
 /**
  * Base URL for CCXT requests. `search` defaults to the page query. `envValue` defaults
- * to `VITE_CCXT_API_BASE`. The query wins, then the build-time value, then `/api/ccxt`.
+ * to `VITE_CCXT_API_BASE`. A valid `ccxtApi` query wins, then the build-time value, then `/api/ccxt`.
+ * An external URL in the query is ignored.
  */
 export function ccxtApiBase(search?: string, envValue: string | undefined = import.meta.env.VITE_CCXT_API_BASE): string {
   const query = search !== undefined ? search : windowSearch();
   if (query) {
     const raw = new URLSearchParams(query.startsWith('?') ? query.slice(1) : query).get('ccxtApi');
-    const fromQuery = raw ? normalizeCcxtBase(raw) : null;
+    const fromQuery = raw ? normalizeCcxtQueryBase(raw) : null;
     if (fromQuery) return fromQuery;
   }
   if (typeof envValue === 'string' && envValue.trim()) {
@@ -426,7 +458,7 @@ export class CcxtSource implements DataSource {
   readonly id: string;
   readonly name: string;
   readonly exchange: string;
-  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'];
+  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
   readonly markets = ['crypto'] as const;
   readonly freshness = 'live' as const;
   readonly note: string;

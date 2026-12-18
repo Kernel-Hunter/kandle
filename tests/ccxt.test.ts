@@ -95,7 +95,7 @@ describe('CCXT HTTP parsing', () => {
       [1_000_000, 3, 3],
     ]);
     expect(parseCcxtTicker({ last: 46150, bid: 46149.5, ask: null, timestamp: 1_700_000_000_000 })).toEqual({ last: 46150, bid: 46149.5, timestamp: 1_700_000_000_000 });
-    expect(ccxtTimeframe('30m')).toBe('30m');
+    expect(ccxtTimeframe('15m')).toBe('15m');
     expect(ccxtTimeframe('1D')).toBe('1d');
     expect(ccxtTimeframe('1W')).toBe('1w');
   });
@@ -122,14 +122,20 @@ describe('CCXT HTTP parsing', () => {
     expect(normalizeCcxtSymbol('BTC-USDC:USDC')).toBe('BTC-USDC:USDC');
   });
 
-  it('resolves the API base from the query, then the build value, then /api/ccxt', () => {
+  it('resolves the API base from a same-origin or loopback query, then the build value, then /api/ccxt', () => {
     expect(normalizeCcxtBase('https://charts.example/ccxt/')).toBe('https://charts.example/ccxt');
     expect(normalizeCcxtBase('//charts.example')).toBeNull();
     expect(normalizeCcxtBase('javascript:alert(1)')).toBeNull();
-    expect(ccxtApiBase('?ccxtApi=https://query.test/ccxt/', 'https://env.test/ignored')).toBe('https://query.test/ccxt');
+    expect(ccxtApiBase('?ccxtApi=/custom/api/', 'https://env.test/ccxt')).toBe('/custom/api');
+    expect(ccxtApiBase('?ccxtApi=http://localhost:8788/api/ccxt/', 'https://env.test/ignored')).toBe('http://localhost:8788/api/ccxt');
+    expect(ccxtApiBase('?ccxtApi=https://127.0.0.1/ccxt', '')).toBe('https://127.0.0.1/ccxt');
+    expect(ccxtApiBase('?ccxtApi=http://[::1]:8788/api/ccxt/', '')).toBe('http://[::1]:8788/api/ccxt');
+    expect(ccxtApiBase('?ccxtApi=https://query.test/ccxt/', 'https://env.test/ccxt')).toBe('https://env.test/ccxt');
+    expect(ccxtApiBase('?ccxtApi=//charts.example/ccxt', 'https://env.test/ccxt')).toBe('https://env.test/ccxt');
     expect(ccxtApiBase('?embed=1&ccxtApi=/custom/api/', 'https://env.test/ccxt')).toBe('/custom/api');
     expect(ccxtApiBase('', 'https://env.test/ccxt/')).toBe('https://env.test/ccxt');
     expect(ccxtApiBase('?embed=1', '')).toBe('/api/ccxt');
+    expect(ccxtApiBase('?ccxtApi=https://charts.example/ccxt', '')).toBe('/api/ccxt');
     expect(ccxtApiBase('?ccxtApi=javascript:alert(1)', '')).toBe('/api/ccxt');
   });
 
@@ -201,11 +207,11 @@ describe('CcxtSource', () => {
   });
 
   it('reads ccxtApi from the page when the source has no fixed base', async () => {
-    vi.stubGlobal('window', { location: { search: '?embed=1&ccxtApi=https://from-query.test/v1/' } });
+    vi.stubGlobal('window', { location: { search: '?embed=1&ccxtApi=http://127.0.0.1:8788/v1/' } });
     try {
       const { fetch, calls } = fakeFetch(() => ({ body: { markets: [] } }));
       await new CcxtSource({ fetch, id: 'blofin', name: 'Blofin', exchange: 'blofin' }).listSymbols();
-      expect(calls[0].origin + calls[0].pathname).toBe('https://from-query.test/v1/markets');
+      expect(calls[0].origin + calls[0].pathname).toBe('http://127.0.0.1:8788/v1/markets');
     } finally {
       vi.unstubAllGlobals();
     }
