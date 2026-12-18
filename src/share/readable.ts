@@ -7,13 +7,14 @@
  * They open the chart as a temporary view with Keep it and Back to my chart, like a share link.
  */
 import { getIndicatorDef } from '../chart/indicators';
+import { isCcxtBackedSource, normalizeCcxtSymbol, resolveCcxtSourceParam } from '../data/ccxt';
 import { TIMEFRAMES } from '../data/timeframes';
-import { SOURCES } from '../data/sources';
+import { findSource, SOURCES } from '../data/sources';
 import { ShareError, parseShared, type SharedChart } from './codec';
 
 export const SYMBOL_PARAM = 'symbol';
 /** Query keys this reader owns; they are dropped when the user leaves the linked chart. */
-const KEYS = [SYMBOL_PARAM, 'source', 'tf', 'ind', 'type', 'scale'] as const;
+const KEYS = [SYMBOL_PARAM, 'source', 'exchange', 'tf', 'ind', 'type', 'scale'] as const;
 
 /** True when a page query asks for a chart: it has a `symbol` and is not an embed. */
 export function isReadableLink(search: string): boolean {
@@ -40,6 +41,7 @@ function timeframe(raw: string | null): string {
 /** Exchanges spell the same pair differently: BTC/USDT, BTCUSDT and BTC-USDT are all fine to type. */
 function symbolFor(source: string, raw: string): string {
   const symbol = raw.trim().toUpperCase();
+  if (isCcxtBackedSource(source)) return normalizeCcxtSymbol(symbol);
   if (source === 'coinbase' || source === 'okx') return symbol.replace(/[/_]/g, '-');
   if (source === 'binance' || source === 'bybit') return symbol.replace(/[-/_]/g, '');
   return symbol;
@@ -65,8 +67,11 @@ export function parseReadableLink(search: string): { chart: SharedChart; notes: 
   const params = new URLSearchParams(search);
   const symbolRaw = params.get(SYMBOL_PARAM);
   if (!symbolRaw) throw new ShareError('The link has no symbol.');
-  const source = (params.get('source') ?? 'binance').trim().toLowerCase();
-  if (!SOURCES.some((s) => s.id === source)) throw new ShareError(`The data source "${source.slice(0, 20)}" is not one of ${SOURCES.map((s) => s.id).join(', ')}.`);
+  const requested = (params.get('source') ?? 'binance').trim().toLowerCase();
+  const resolved = resolveCcxtSourceParam(requested, params.get('exchange'));
+  if ('error' in resolved) throw new ShareError(resolved.error);
+  const source = resolved.id;
+  if (!findSource(source)) throw new ShareError(`The data source "${source.slice(0, 32)}" is not one of ${SOURCES.map((s) => s.id).join(', ')}, or ccxt:<exchange>.`);
 
   const wire: Record<string, unknown> = { v: 1, s: source, y: symbolFor(source, symbolRaw), t: timeframe(params.get('tf')) };
   if (params.has('type') || params.has('scale')) {

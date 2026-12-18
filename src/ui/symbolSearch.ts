@@ -1,6 +1,7 @@
 import { h, ICONS } from './dom';
 import { createModal } from './modal';
 import { displayName, searchSymbols } from '../data/search';
+import { ccxtExchangeFromSourceId, ccxtExchangeLabel } from '../data/ccxt';
 import { SOURCES, getSource, hasKey, loadSymbols, sourceMarkets } from '../data/sources';
 import { errorMessage } from '../data/http';
 import { keyStore } from '../data/keys';
@@ -59,26 +60,32 @@ export function createSymbolSearch(options: SymbolSearchOptions) {
   const source = (): DataSource => getSource(sourceId);
 
   const renderTabs = () => {
+    const extraExchange = ccxtExchangeFromSourceId(sourceId);
     tabs.replaceChildren(
-      ...SOURCES.map((s) =>
-        h(
+      ...SOURCES.map((s) => {
+        const extra = s.id === 'ccxt' ? extraExchange : null;
+        const active = s.id === sourceId || extra !== null;
+        const label = extra ? ccxtExchangeLabel(extra) : s.name;
+        return h(
           'button',
           {
-            class: `seg-btn${s.id === sourceId ? ' active' : ''}`,
+            class: `seg-btn${active ? ' active' : ''}`,
             role: 'tab',
-            title: `${s.name}: ${sourceMarkets(s).join(', ')}${s.auth ? (hasKey(s) ? ' (key saved)' : ' (needs your free key)') : ''}`,
-            'aria-selected': String(s.id === sourceId),
+            title: `${label}: ${sourceMarkets(s).join(', ')}${s.auth ? (hasKey(s) ? ' (key saved)' : ' (needs your free key)') : ''}`,
+            'aria-selected': String(active),
             onclick: () => {
+              // The CCXT tab already names this exchange; clicking it again keeps those markets.
+              if (extra) return;
               sourceId = s.id;
               renderTabs();
               void loadList();
               input.focus();
             },
           },
-          s.name,
+          label,
           s.auth && !hasKey(s) ? h('span', { class: 'key-mark', 'aria-label': 'needs a key' }, 'key') : null,
-        ),
-      ),
+        );
+      }),
     );
   };
 

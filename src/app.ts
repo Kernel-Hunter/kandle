@@ -8,7 +8,7 @@ import { CHART_TYPE_LABELS, nextChartType, parseChartStyleChange, type ChartStyl
 import { applyChartType, applyPriceScale, registerChartTypes } from './chart/chartStyleRender';
 import { compactLegend, NARROW_CHART } from './chart/compactLegend';
 import { enableVerticalPan, type VerticalPan } from './chart/verticalPan';
-import { SOURCES, cachedSymbols, getSource, loadSymbols } from './data/sources';
+import { cachedSymbols, findSource, getSource, loadSymbols } from './data/sources';
 import { SeriesFeeds } from './data/feeds';
 import { CSV_SOURCE_ID, csvStore } from './data/csv';
 import { bindCsvDrop, setCsvImportHandler } from './ui/csvImport';
@@ -95,7 +95,7 @@ export class App {
   /** Agent bridge, alerts, bar replay and multi-chart layouts (src/features). */
   private features!: Features;
   /** Other symbols and timeframes, for request.security and compared symbols. */
-  private readonly feeds = new SeriesFeeds({ source: (id) => SOURCES.find((s) => s.id === id) });
+  private readonly feeds = new SeriesFeeds({ source: (id) => findSource(id) });
   private compare: CompareController | null = null;
 
   private readonly el = {
@@ -917,7 +917,7 @@ export class App {
         this.comparePanel.refresh();
       },
     });
-    this.compare.restore((this.layout.compare ?? []).filter((c) => SOURCES.some((s) => s.id === c.source)));
+    this.compare.restore((this.layout.compare ?? []).filter((c) => findSource(c.source)));
     this.feeds.onChange(() => this.comparePanel.refresh());
     this.comparePanel.refresh();
   }
@@ -933,7 +933,7 @@ export class App {
   async addCompare(item: CompareSymbol): Promise<{ report: CompareReport; scaled: boolean }> {
     const compare = this.compare;
     if (!compare) throw new Error('The chart is not ready');
-    if (!SOURCES.some((s) => s.id === item.source)) throw new Error(`Unknown data source ${item.source}`);
+    if (!findSource(item.source)) throw new Error(`Unknown data source ${item.source}`);
     if (compare.has(item)) throw new Error(`${item.symbol} on ${getSource(item.source).name} is already compared`);
     if (compare.size >= MAX_COMPARE) throw new Error(`At most ${MAX_COMPARE} symbols can be compared. Remove one first.`);
     const scaled = compare.size === 0 && this.chartStyle().scale === 'normal';

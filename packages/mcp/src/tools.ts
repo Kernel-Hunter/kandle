@@ -24,7 +24,14 @@ export const DRAWING_TYPES = [
 ] as const;
 
 /** Data source ids, matching SOURCES in src/data/sources.ts. */
-export const EXCHANGES = ['binance', 'coinbase', 'bybit', 'okx', 'kraken', 'twelvedata', 'alpaca', 'polygon', 'csv'] as const;
+export const EXCHANGES = ['binance', 'coinbase', 'bybit', 'okx', 'kraken', 'blofin', 'mexc', 'hyperliquid', 'ccxt', 'twelvedata', 'alpaca', 'polygon', 'csv'] as const;
+
+/** A listed source, or any other CCXT exchange as `ccxt:<id>` (for example `ccxt:kucoin`). */
+const CCXT_DYNAMIC_SOURCE = /^ccxt:[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$/;
+const exchangeSchema = z.union([
+  z.enum(EXCHANGES),
+  z.string().regex(CCXT_DYNAMIC_SOURCE, 'Use a listed source or ccxt:<exchange>, such as ccxt:kucoin'),
+]);
 
 export const ALERT_CONDITIONS = ['crosses', 'crosses_up', 'crosses_down', 'touches'] as const;
 
@@ -71,7 +78,7 @@ export const schemas = {
       .max(40)
       .regex(/^[A-Za-z0-9._:/-]+$/, 'Symbols use letters, digits and . _ : / -')
       .describe('Market symbol such as BTCUSDT, ETH/USDT or BTC-USD'),
-    exchange: z.enum(EXCHANGES).optional().describe('Data source. Defaults to the chart\'s current exchange. twelvedata, alpaca and polygon need a key saved in Kandle. csv is data the user imported from a CSV file; its symbols are the dataset names shown in symbol search.'),
+    exchange: exchangeSchema.optional().describe('Data source. Defaults to the chart\'s current exchange. blofin, mexc and hyperliquid are CCXT sources (ccxt is Blofin; symbols look like BTC-USDT). Other CCXT exchanges use ccxt:<id>, such as ccxt:kucoin, which is how ?source=ccxt&exchange=kucoin is stored. twelvedata, alpaca and polygon need a key saved in Kandle. csv is data the user imported from a CSV file; its symbols are the dataset names shown in symbol search.'),
     pane,
   }),
   set_timeframe: z.object({
@@ -103,7 +110,7 @@ export const schemas = {
       .max(40)
       .regex(/^[A-Za-z0-9._:/-]+$/, 'Symbols use letters, digits and . _ : / -')
       .describe('Market symbol to compare, such as ETHUSDT, SOL-USD or SPY'),
-    exchange: z.enum(EXCHANGES).optional().describe('Data source of the compared symbol. Defaults to the main chart\'s exchange.'),
+    exchange: exchangeSchema.optional().describe('Data source of the compared symbol. Defaults to the main chart\'s exchange.'),
   }),
   remove_compare: z.object({
     symbol: z
@@ -112,7 +119,7 @@ export const schemas = {
       .max(40)
       .regex(/^[A-Za-z0-9._:/-]+$/, 'Symbols use letters, digits and . _ : / -')
       .describe('Compared symbol to remove, or "all"'),
-    exchange: z.enum(EXCHANGES).optional().describe('Only needed when the symbol is compared from more than one exchange'),
+    exchange: exchangeSchema.optional().describe('Only needed when the symbol is compared from more than one exchange'),
   }),
   draw: z.object({
     type: z.enum(DRAWING_TYPES).describe('What to draw'),
@@ -162,7 +169,7 @@ export const schemas = {
       .max(40)
       .regex(/^[A-Za-z0-9._:/-]+$/, 'Symbols use letters, digits and . _ : / -')
       .describe('Market symbol such as SOLUSDT, ETH-USD or AAPL'),
-    exchange: z.enum(EXCHANGES).optional().describe('Data source of the row. Defaults to the main chart\'s exchange.'),
+    exchange: exchangeSchema.optional().describe('Data source of the row. Defaults to the main chart\'s exchange.'),
   }),
   remove_from_watchlist: z.object({
     symbol: z
@@ -171,7 +178,7 @@ export const schemas = {
       .max(40)
       .regex(/^[A-Za-z0-9._:/-]+$/, 'Symbols use letters, digits and . _ : / -')
       .describe('Symbol to remove, or "all" to empty the watchlist'),
-    exchange: z.enum(EXCHANGES).optional().describe('Only needed when the symbol is listed on more than one exchange'),
+    exchange: exchangeSchema.optional().describe('Only needed when the symbol is listed on more than one exchange'),
   }),
   start_replay: z.object({
     start_time: time.optional().describe('Replay starts with this bar as the last visible one'),
@@ -191,7 +198,7 @@ export const schemas = {
       .array(
         z.object({
           symbol: z.string().min(1).max(40).regex(/^[A-Za-z0-9._:/-]+$/).optional(),
-          exchange: z.enum(EXCHANGES).optional(),
+          exchange: exchangeSchema.optional(),
           timeframe: z.enum(TIMEFRAME_INPUTS).optional(),
         }),
       )

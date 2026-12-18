@@ -1,7 +1,7 @@
 import { csvStore } from '../data/csv';
 import { keyStore } from '../data/keys';
 import type { KrakenSource } from '../data/kraken';
-import { SOURCES, cachedSymbols, hasKey } from '../data/sources';
+import { SOURCES, cachedSymbols, findSource, hasKey } from '../data/sources';
 import { binanceTickerFeed, bybitTickerFeed, coinbaseTickerFeed, krakenTickerFeed, okxTickerFeed, type TickerFeed } from '../data/tickers';
 import type { SymbolMeta } from '../data/types';
 import type { PaneHandle } from '../layout/pane';
@@ -33,7 +33,7 @@ export function tickerFeeds(): Record<string, TickerFeed> {
 
 /** Builds the watchlist controller and panel and connects them to the page. */
 export function createWatchlist(deps: WatchlistDeps) {
-  const source = (id: string) => SOURCES.find((s) => s.id === id);
+  const source = (id: string) => findSource(id);
   const controller = new WatchlistController({
     storage: deps.storage,
     source,

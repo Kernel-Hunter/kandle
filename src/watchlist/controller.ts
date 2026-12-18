@@ -1,3 +1,4 @@
+import { isCcxtBackedSource } from '../data/ccxt';
 import { ProviderError, RateLimitError, errorMessage } from '../data/http';
 import { computeChange, type Ticker, type TickerFeed } from '../data/tickers';
 import type { TimeframeId } from '../data/timeframes';
@@ -40,12 +41,19 @@ export const BASIS_LABELS: Record<ChangeBasis, string> = {
  * requests to the same source. Charts share these providers' free-plan budgets (Twelve Data 8
  * a minute and 800 a day, Polygon 5 a minute, Alpaca 200 a minute), so the watchlist stays well
  * under them. Polygon's free plan is end-of-day data, so there is little point asking often.
+ * CCXT perpetuals share one HTTP API, so those rows can refresh more often.
  */
+const CCXT_POLL = { intervalMs: 30_000, spacingMs: 400 };
+
 export const POLL_PLAN: Record<string, { intervalMs: number; spacingMs: number }> = {
   twelvedata: { intervalMs: 10 * 60_000, spacingMs: 20_000 },
   polygon: { intervalMs: 30 * 60_000, spacingMs: 20_000 },
   alpaca: { intervalMs: 2 * 60_000, spacingMs: 2_000 },
   csv: { intervalMs: 60_000, spacingMs: 100 },
+  blofin: CCXT_POLL,
+  mexc: CCXT_POLL,
+  hyperliquid: CCXT_POLL,
+  ccxt: CCXT_POLL,
 };
 const DEFAULT_POLL = { intervalMs: 10 * 60_000, spacingMs: 20_000 };
 
@@ -379,7 +387,7 @@ export class WatchlistController {
   private pollTick(sourceId: string, poller: { timer: ReturnType<typeof setTimeout> | null }): void {
     if (this.pollers.get(sourceId) !== poller) return;
     poller.timer = null;
-    const plan = (this.deps.pollPlan ?? POLL_PLAN)[sourceId] ?? DEFAULT_POLL;
+    const plan = (this.deps.pollPlan ?? POLL_PLAN)[sourceId] ?? (isCcxtBackedSource(sourceId) ? CCXT_POLL : DEFAULT_POLL);
     const now = this.now();
     const due = this.config.items
       .filter((i) => i.source === sourceId)
