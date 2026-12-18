@@ -11,12 +11,12 @@ import './builtins/drawings';
 import { RISK_CHECKS } from './builtins/strategy';
 import { BudgetError, ScriptError, type Span } from './errors';
 import { PLOT_PALETTE, SHAPE_SIZES, emptyOutputs, type AlertConditionOutput, type BarColorOutput, type CandleOutput, type FillOutput, type HlineOutput, type Outputs, type PlotOutput, type ShapeOutput } from './outputs';
-import { DEFAULT_MAX_LABELS, DEFAULT_MAX_LINES, Frame, MAX_LABELS_LIMIT, MAX_LINES_LIMIT, Runtime, SLOT_PLAIN, SLOT_VAR, SLOT_VARIP, type FrameLayout } from './runtime';
+import { DEFAULT_MAX_BOXES, DEFAULT_MAX_LABELS, DEFAULT_MAX_LINES, Frame, MAX_BOXES_LIMIT, MAX_LABELS_LIMIT, MAX_LINES_LIMIT, Runtime, SLOT_PLAIN, SLOT_VAR, SLOT_VARIP, type FrameLayout } from './runtime';
 import { MAX_REQUESTS, NEEDS_CONSTANT, SecuritySite, parseRequestSymbol, requestTimeframe, timeframeMessage, type InputArg, type InputArgs, type SecurityRequest } from './security';
 import { Broker, DEFAULT_STRATEGY, type StrategyConfig } from './strategy';
 import { COMMISSION_TYPES, QTY_TYPES } from './strategySettings';
 import { parseSession } from './sessions';
-import { Color, Line, PlotHandle, ScriptArray, Tuple, isNa, truthy, valuesEqual, typeName } from './values';
+import { Box, Color, Label, Line, PlotHandle, ScriptArray, Tuple, isNa, truthy, valuesEqual, typeName } from './values';
 
 export type InputType = 'int' | 'float' | 'bool' | 'string' | 'source' | 'color' | 'timeframe' | 'symbol' | 'session';
 export type InputValue = number | boolean | string;
@@ -230,6 +230,13 @@ const STRATEGY_PARAMS = [
   'behind_chart',
 ];
 
+/** The drawing objects whose functions can be called as methods, in the order a method name is tried. */
+const DRAWING_KINDS = [
+  { ns: 'label', cls: Label },
+  { ns: 'line', cls: Line },
+  { ns: 'box', cls: Box },
+] as const;
+
 const UNSUPPORTED_CALLS = new Set(['study', 'library', 'max_bars_back', 'alert', 'runtime.error']);
 
 const cssOf = (v: unknown): string | null => (v instanceof Color ? v.css() : null);
@@ -351,6 +358,7 @@ export class Compiler {
     // The labels the script draws are the outputs' labels, so a run fills them in place.
     this.mainRt.labels = this.outputs.labels;
     this.mainRt.lines = this.outputs.lines;
+    this.mainRt.boxes = this.outputs.boxes;
   }
 
   compile(program: Program): CompiledScript {
@@ -928,7 +936,7 @@ export class Compiler {
     if (user) return this.userCall(user, e.args, e.span, null);
     if (name === this.compilingFunction) throw new ScriptError(`'${name}' cannot call itself; recursion is not supported`, callee.span);
 
-    if (this.security && (name.startsWith('label.') || name.startsWith('line.'))) throw new ScriptError(`'${name}' cannot be used inside request.security`, callee.span);
+    if (this.security && (name.startsWith('label.') || name.startsWith('line.') || name.startsWith('box.'))) throw new ScriptError(`'${name}' cannot be used inside request.security`, callee.span);
     if (name === 'indicator' || name === 'strategy') return this.declarationCall(name, e.args, e.span);
     if (name === 'request.security') return this.securityCall(e.args, e.span);
     if (name === 'input' || name.startsWith('input.')) return this.inputCall(name, e.args, e.span);
@@ -1089,34 +1097,33 @@ export class Compiler {
     if (user?.isMethod) return this.userCall(user, args, span, object);
     const arrayFn = FUNCTIONS.get(`array.${method}`);
     const strFn = FUNCTIONS.get(`str.${method}`);
-    // label.set_text(l, "x") can be written l.set_text("x").
-    // Likewise line.set_color(l, c) is l.set_color(c). Names both kinds have (set_color, set_style,
-    // delete) go to whichever object the receiver turns out to be.
-    const labelFn = !arrayFn && !strFn ? FUNCTIONS.get(`label.${method}`) : undefined;
-    const lineFn = !arrayFn && !strFn ? FUNCTIONS.get(`line.${method}`) : undefined;
-    if (labelFn || lineFn) {
-      const kind = labelFn && lineFn ? 'label.' + method + ' or line.' + method : `${labelFn ? 'label' : 'line'}.${method}`;
+    // label.set_text(l, "x") can be written l.set_text("x"); likewise line.set_color(l, c) is
+    // l.set_color(c) and box.set_bgcolor(b, c) is b.set_bgcolor(c). Names more than one kind has
+    // (set_xloc, set_extend, copy, delete) go to whichever object the receiver turns out to be.
+    const drawn = !arrayFn && !strFn ? DRAWING_KINDS.map((d) => ({ ...d, def: FUNCTIONS.get(`${d.ns}.${method}`) })).filter((d) => d.def) : [];
+    if (drawn.length > 0) {
+      const kind = drawn.map((d) => `${d.ns}.${method}`).join(' or ');
       if (this.security) throw new ScriptError(`'${kind}' cannot be used inside request.security`, span);
       const withObject: Arg[] = [{ name: null, value: object, span: object.span }, ...args];
-      if (!labelFn || !lineFn) return this.builtinCall(kind, (labelFn ?? lineFn)!, withObject, span);
-      // A name whose arguments fit only one of the two (set_xloc) goes to that one.
-      const attempt = (name: string, def: BuiltinFunction): Fn | ScriptError => {
+      if (drawn.length === 1) return this.builtinCall(kind, drawn[0].def!, withObject, span);
+      // A name whose arguments fit only some of the kinds (set_xloc) goes to those.
+      const fits: Array<{ cls: abstract new (...a: never[]) => unknown; fn: Fn }> = [];
+      let firstError: ScriptError | null = null;
+      for (const d of drawn) {
         try {
-          return this.builtinCall(name, def, withObject, span);
+          fits.push({ cls: d.cls, fn: this.builtinCall(`${d.ns}.${method}`, d.def!, withObject, span) });
         } catch (err) {
-          if (err instanceof ScriptError) return err;
-          throw err;
+          if (!(err instanceof ScriptError)) throw err;
+          firstError ??= err;
         }
-      };
-      const viaLabel = attempt(`label.${method}`, labelFn);
-      const viaLine = attempt(`line.${method}`, lineFn);
-      if (viaLabel instanceof ScriptError) {
-        if (viaLine instanceof ScriptError) throw viaLabel;
-        return viaLine;
       }
-      if (viaLine instanceof ScriptError) return viaLabel;
+      if (fits.length === 0) throw firstError!;
+      if (fits.length === 1) return fits[0].fn;
       const holder = this.expr(object);
-      return (f) => (holder(f) instanceof Line ? viaLine(f) : viaLabel(f));
+      return (f) => {
+        const v = holder(f);
+        return (fits.find((x) => v instanceof x.cls) ?? fits[0]).fn(f);
+      };
     }
     if (!arrayFn && !strFn) throw new ScriptError(`Unknown method '${method}'`, span);
     const withReceiver: Arg[] = [{ name: null, value: object, span: object.span }, ...args];
@@ -1411,6 +1418,8 @@ export class Compiler {
     this.rt.maxLabels = typeof maxLabels === 'number' && maxLabels === maxLabels ? Math.max(1, Math.min(MAX_LABELS_LIMIT, Math.floor(maxLabels))) : DEFAULT_MAX_LABELS;
     const maxLines = get('max_lines_count');
     this.rt.maxLines = typeof maxLines === 'number' && maxLines === maxLines ? Math.max(1, Math.min(MAX_LINES_LIMIT, Math.floor(maxLines))) : DEFAULT_MAX_LINES;
+    const maxBoxes = get('max_boxes_count');
+    this.rt.maxBoxes = typeof maxBoxes === 'number' && maxBoxes === maxBoxes ? Math.max(1, Math.min(MAX_BOXES_LIMIT, Math.floor(maxBoxes))) : DEFAULT_MAX_BOXES;
     if (kind === 'strategy') {
       const config = this.strategyConfig(b, params);
       this.meta.strategy = config;

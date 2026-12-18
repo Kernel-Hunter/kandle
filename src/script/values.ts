@@ -129,6 +129,47 @@ export class Line {
   }
 }
 
+export type BoxHalign = 'left' | 'center' | 'right';
+export type BoxValign = 'top' | 'center' | 'bottom';
+export type BoxTextWrap = 'none' | 'auto';
+
+/**
+ * What box.new() returns: a rectangle between two corners, each a bar and a price.
+ * Scripts hold it by reference, so box.set_*() changes the one the chart draws.
+ */
+export class Box {
+  /** True once box.delete() ran or max_boxes_count dropped it; it is no longer drawn. */
+  deleted = false;
+
+  constructor(
+    /** Bar indexes for xloc.bar_index, times in milliseconds for xloc.bar_time; NaN draws nothing. */
+    public left: number,
+    public top: number,
+    public right: number,
+    public bottom: number,
+    public xloc: LabelXloc,
+    public extend: LineExtend,
+    /** Border color as CSS, or null for no border. */
+    public borderColor: string | null,
+    public borderWidth: number,
+    public borderStyle: LineDrawStyle,
+    /** Fill color as CSS, or null for no fill. */
+    public bgcolor: string | null,
+    public text: string,
+    /** A size name from size.*, where auto follows the height of the box. */
+    public textSize: string,
+    /** Text color as CSS, or null to draw no text. */
+    public textColor: string | null,
+    public textHalign: BoxHalign,
+    public textValign: BoxValign,
+    public textWrap: BoxTextWrap,
+  ) {}
+
+  copy(): Box {
+    return new Box(this.left, this.top, this.right, this.bottom, this.xloc, this.extend, this.borderColor, this.borderWidth, this.borderStyle, this.bgcolor, this.text, this.textSize, this.textColor, this.textHalign, this.textValign, this.textWrap);
+  }
+}
+
 export function isNa(v: unknown): boolean {
   return v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v));
 }
@@ -157,6 +198,7 @@ export function typeName(v: unknown): string {
   if (v instanceof PlotHandle) return v.kind;
   if (v instanceof Label) return 'label';
   if (v instanceof Line) return 'line';
+  if (v instanceof Box) return 'box';
   return 'value';
 }
 

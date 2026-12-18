@@ -5,6 +5,7 @@
 import { registerIndicator, type Chart, type IndicatorCreate, type IndicatorDrawParams, type IndicatorTooltipData, type KLineData } from 'klinecharts';
 import type { RunResult, ScriptEngine, SymbolContext } from './engine';
 import type { CandleOutput, LineStyle, PlotOutput, ShapeOutput } from './outputs';
+import { BOX_TEXT_SIZES, autoTextPx, boxRect, boxTextOrigin, wrapLines } from './boxLayout';
 import { lineEndpoints } from './lineLayout';
 import { LABEL_TEXT_SIZES, labelMetrics, layoutBounds, layoutLabel, shiftLayout, timeToBarIndex } from './labelLayout';
 import { BUY_COLOR, SELL_COLOR, drawMarkers, type View } from '../chart/markers';
@@ -202,6 +203,7 @@ function drawScript(params: IndicatorDrawParams<Row, unknown, unknown>, engine: 
   for (const s of o.shapes) drawShapes(view, engine, s, engine.meta.overlay);
   if (engine.meta.overlay) for (const bc of o.barColors) drawBarColors(view, engine, bc.colors, bc.offset);
   if (engine.meta.overlay) drawTrades(view, engine);
+  drawBoxes(view, engine);
   drawLines(view, engine);
   drawLabels(view, engine, engine.meta.overlay);
   ctx.restore();
@@ -564,6 +566,58 @@ function drawShapes(v: View, engine: ScriptEngine, s: ShapeOutput, overlay: bool
       });
     }
   }
+}
+
+/** Boxes from box.new(), drawn under lines and labels and over plots and shapes. */
+function drawBoxes(v: View, engine: ScriptEngine): void {
+  const boxes = engine.outputs.boxes;
+  const n = engine.barCount;
+  if (boxes.length === 0 || n === 0) return;
+  const { ctx } = v;
+  const bars = engine.bars;
+  const periodMs = engine.periodMs;
+  ctx.save();
+  for (const box of boxes) {
+    if (box.deleted) continue;
+    const at = (x: number): number => (box.xloc === 'bar_time' ? timeToBarIndex(bars.time, n, x, periodMs) : x);
+    const rect = boxRect(v.x(at(box.left)), v.y(box.top), v.x(at(box.right)), v.y(box.bottom), box.extend, v.width);
+    if (!rect || rect.x > v.width || rect.x + rect.w < 0 || rect.y > v.height || rect.y + rect.h < 0) continue;
+    if (box.bgcolor) {
+      ctx.fillStyle = box.bgcolor;
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    }
+    if (box.borderColor) {
+      // Keep the stroke inside the rectangle so neighbouring boxes do not overdraw each other.
+      const half = box.borderWidth / 2;
+      ctx.strokeStyle = box.borderColor;
+      ctx.lineWidth = box.borderWidth;
+      dash(ctx, box.borderStyle, box.borderWidth);
+      ctx.strokeRect(rect.x + half, rect.y + half, Math.max(0, rect.w - box.borderWidth), Math.max(0, rect.h - box.borderWidth));
+      ctx.setLineDash([]);
+    }
+    if (box.text === '' || !box.textColor) continue;
+    // Text goes in the part of the box that is on screen, so an extended box keeps its text in view.
+    const x0 = Math.max(0, rect.x);
+    const x1 = Math.min(v.width, rect.x + rect.w);
+    const shown = { x: x0, y: rect.y, w: x1 - x0, h: rect.h };
+    const px = box.textSize === 'auto' ? autoTextPx(rect.h) : (BOX_TEXT_SIZES[box.textSize] ?? 12);
+    const pad = Math.max(3, Math.round(px * 0.4));
+    const lineHeight = Math.round(px * 1.25);
+    ctx.font = `${px}px sans-serif`;
+    const lines = wrapLines(box.text, shown.w - 2 * pad, (t) => ctx.measureText(t).width, box.textWrap === 'auto');
+    const textH = lines.length * lineHeight;
+    const at2 = boxTextOrigin(shown, box.textHalign, box.textValign, textH, pad);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(shown.x, shown.y, shown.w, shown.h);
+    ctx.clip();
+    ctx.fillStyle = box.textColor;
+    ctx.textAlign = at2.align;
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, k) => ctx.fillText(line, at2.x, at2.y + (k + 0.5) * lineHeight));
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /** Lines from line.new(), drawn under labels and over plots and shapes. */

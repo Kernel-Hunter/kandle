@@ -210,7 +210,7 @@ describe('error messages carry line:column', () => {
     expect(errorOf('x = request.security_lower_tf(syminfo.tickerid, "1", close)')).toBe("1:5 'request.security_lower_tf' is not supported yet");
     expect(errorOf('x = ta.cog(close, 10)')).toBe("1:5 'ta.cog' is not supported yet");
     expect(errorOf('strategy("s")\nstrategy.convert_to_account(1)')).toBe("2:1 'strategy.convert_to_account' is not supported yet");
-    expect(errorOf('box.new(bar_index, high, bar_index, low)')).toBe("1:1 'box.new' is not supported yet");
+    expect(errorOf('table.new(position.top_right, 2, 2)')).toBe("1:1 'table.new' is not supported yet");
     expect(errorOf('x = y + 1')).toBe("1:5 Unknown variable 'y'");
     expect(errorOf('import foo/bar/1')).toMatch(/'import' is not supported yet/);
   });

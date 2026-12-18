@@ -416,6 +416,7 @@ export class ScriptEngine {
     // Labels are objects the script holds; a full run draws them again.
     o.labels.length = 0;
     o.lines.length = 0;
+    o.boxes.length = 0;
     for (const f of o.fills) f.colors.length = 0;
     for (const c of [...o.backgrounds, ...o.barColors]) c.colors.length = 0;
     rt.strategy?.reset(rt.symbol.mintick);
