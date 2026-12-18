@@ -5,6 +5,7 @@
 import { registerIndicator, type Chart, type IndicatorCreate, type IndicatorDrawParams, type IndicatorTooltipData, type KLineData } from 'klinecharts';
 import type { RunResult, ScriptEngine, SymbolContext } from './engine';
 import type { CandleOutput, LineStyle, PlotOutput, ShapeOutput } from './outputs';
+import { cellTextPx, layoutTable } from './tableLayout';
 import { BOX_TEXT_SIZES, autoTextPx, boxRect, boxTextOrigin, wrapLines } from './boxLayout';
 import { lineEndpoints } from './lineLayout';
 import { LABEL_TEXT_SIZES, labelMetrics, layoutBounds, layoutLabel, shiftLayout, timeToBarIndex } from './labelLayout';
@@ -206,6 +207,7 @@ function drawScript(params: IndicatorDrawParams<Row, unknown, unknown>, engine: 
   drawBoxes(view, engine);
   drawLines(view, engine);
   drawLabels(view, engine, engine.meta.overlay);
+  drawTables(view, engine, themeText(chart));
   ctx.restore();
 }
 
@@ -566,6 +568,116 @@ function drawShapes(v: View, engine: ScriptEngine, s: ShapeOutput, overlay: bool
       });
     }
   }
+}
+
+/** The chart's own text color, so table text with no color of its own reads on the light and the dark theme. */
+function themeText(chart: { getStyles(): unknown }): string {
+  const styles = chart.getStyles() as { yAxis?: { tickText?: { color?: string } } };
+  return styles.yAxis?.tickText?.color ?? '#787b86';
+}
+
+/** Red, green, blue and alpha of a CSS color in the rgb() or rgba() form scripts produce, or null. */
+function parseRgba(css: string): [number, number, number, number] | null {
+  const m = /^rgba?\(([^)]+)\)$/.exec(css.trim());
+  if (!m) return null;
+  const p = m[1].split(',').map((x) => Number.parseFloat(x));
+  return p.length >= 3 && p.slice(0, 3).every((x) => Number.isFinite(x)) ? [p[0], p[1], p[2], p.length > 3 && Number.isFinite(p[3]) ? p[3] : 1] : null;
+}
+
+/** Text with no color of its own: black or white over a solid background, else the chart's text color. */
+function autoTextColor(bg: string | null, themeFg: string): string {
+  const c = bg ? parseRgba(bg) : null;
+  if (!c || c[3] < 0.6) return themeFg;
+  return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 150 ? '#131722' : '#ffffff';
+}
+
+/** Cuts text to fit `max` pixels, ending in an ellipsis. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(`${text.slice(0, mid)}\u2026`).width <= max) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo === 0 ? '' : `${text.slice(0, lo)}\u2026`;
+}
+
+/**
+ * Tables from table.new(), drawn last and in screen space: anchored to the pane, so panning and
+ * zooming the chart do not move them. Coordinates snap to device pixels so lines and text stay crisp.
+ */
+function drawTables(v: View, engine: ScriptEngine, themeFg: string): void {
+  const { ctx } = v;
+  const tables = engine.outputs.tables;
+  if (tables.length === 0 || v.width <= 0 || v.height <= 0) return;
+  const scale = Math.max(1, ctx.getTransform().a || 1);
+  const snap = (n: number): number => Math.round(n * scale) / scale;
+  // A line of odd device width sits on the middle of a device pixel to stay sharp.
+  const crisp = (n: number, w: number): number => (Math.round(w * scale) % 2 === 1 ? Math.floor(n * scale) / scale + 0.5 / scale : snap(n));
+  ctx.save();
+  for (const table of tables) {
+    if (table.deleted) continue;
+    const measure = (text: string, px: number): number => {
+      ctx.font = `${px}px sans-serif`;
+      return ctx.measureText(text).width;
+    };
+    const lay = layoutTable(table, v.width, v.height, measure);
+    if (lay.w <= 0 || lay.h <= 0) continue;
+    const ox = lay.x;
+    const oy = lay.y;
+    if (table.bgcolor) {
+      ctx.fillStyle = table.bgcolor;
+      ctx.fillRect(snap(ox), snap(oy), snap(ox + lay.w) - snap(ox), snap(oy + lay.h) - snap(oy));
+    }
+    for (const c of lay.cells) {
+      if (!c.cell.bgcolor) continue;
+      ctx.fillStyle = c.cell.bgcolor;
+      const x0 = snap(ox + c.x);
+      const y0 = snap(oy + c.y);
+      ctx.fillRect(x0, y0, snap(ox + c.x + c.w) - x0, snap(oy + c.y + c.h) - y0);
+    }
+    if (table.borderColor && table.borderWidth > 0) {
+      ctx.strokeStyle = table.borderColor;
+      ctx.lineWidth = table.borderWidth;
+      ctx.beginPath();
+      for (const c of lay.cells) {
+        const x0 = crisp(ox + c.x, table.borderWidth);
+        const y0 = crisp(oy + c.y, table.borderWidth);
+        ctx.rect(x0, y0, crisp(ox + c.x + c.w, table.borderWidth) - x0, crisp(oy + c.y + c.h, table.borderWidth) - y0);
+      }
+      ctx.stroke();
+    }
+    if (table.frameColor && table.frameWidth > 0) {
+      ctx.strokeStyle = table.frameColor;
+      ctx.lineWidth = table.frameWidth;
+      const x0 = crisp(ox, table.frameWidth);
+      const y0 = crisp(oy, table.frameWidth);
+      ctx.strokeRect(x0, y0, crisp(ox + lay.w, table.frameWidth) - x0, crisp(oy + lay.h, table.frameWidth) - y0);
+    }
+    for (const c of lay.cells) {
+      const { cell } = c;
+      if (cell.text === '') continue;
+      ctx.font = `${cellTextPx(cell.textSize)}px sans-serif`;
+      ctx.fillStyle = cell.textColor ?? autoTextColor(cell.bgcolor ?? table.bgcolor, themeFg);
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = cell.halign;
+      const room = c.w - 2 * c.padX;
+      if (room < c.px * 0.6) continue;
+      const lines = cell.text.split('\n').map((l) => fitText(ctx, l, room));
+      const blockH = lines.length * c.lineHeight;
+      const tx = cell.halign === 'left' ? c.x + c.padX : cell.halign === 'right' ? c.x + c.w - c.padX : c.x + c.w / 2;
+      const ty = cell.valign === 'top' ? c.y + c.padY : cell.valign === 'bottom' ? c.y + c.h - c.padY - blockH : c.y + (c.h - blockH) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ox + c.x, oy + c.y, c.w, c.h);
+      ctx.clip();
+      lines.forEach((line, k) => ctx.fillText(line, snap(ox + tx), snap(oy + ty + (k + 0.5) * c.lineHeight)));
+      ctx.restore();
+    }
+  }
+  ctx.restore();
 }
 
 /** Boxes from box.new(), drawn under lines and labels and over plots and shapes. */

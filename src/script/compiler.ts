@@ -8,6 +8,7 @@ import { BuiltinError, CONSTANTS, FUNCTIONS, KNOWN_UNSUPPORTED_NAMESPACES, VARIA
 import './builtins/core';
 import './builtins/ta';
 import './builtins/drawings';
+import './builtins/tables';
 import { RISK_CHECKS } from './builtins/strategy';
 import { BudgetError, ScriptError, type Span } from './errors';
 import { PLOT_PALETTE, SHAPE_SIZES, emptyOutputs, type AlertConditionOutput, type BarColorOutput, type CandleOutput, type FillOutput, type HlineOutput, type Outputs, type PlotOutput, type ShapeOutput } from './outputs';
@@ -16,7 +17,7 @@ import { MAX_REQUESTS, NEEDS_CONSTANT, SecuritySite, parseRequestSymbol, request
 import { Broker, DEFAULT_STRATEGY, type StrategyConfig } from './strategy';
 import { COMMISSION_TYPES, QTY_TYPES } from './strategySettings';
 import { parseSession } from './sessions';
-import { Box, Color, Label, Line, PlotHandle, ScriptArray, Tuple, isNa, truthy, valuesEqual, typeName } from './values';
+import { Box, Color, Label, Line, Table, PlotHandle, ScriptArray, Tuple, isNa, truthy, valuesEqual, typeName } from './values';
 
 export type InputType = 'int' | 'float' | 'bool' | 'string' | 'source' | 'color' | 'timeframe' | 'symbol' | 'session';
 export type InputValue = number | boolean | string;
@@ -235,6 +236,7 @@ const DRAWING_KINDS = [
   { ns: 'label', cls: Label },
   { ns: 'line', cls: Line },
   { ns: 'box', cls: Box },
+  { ns: 'table', cls: Table },
 ] as const;
 
 const UNSUPPORTED_CALLS = new Set(['study', 'library', 'max_bars_back', 'alert', 'runtime.error']);
@@ -361,6 +363,7 @@ export class Compiler {
     this.mainRt.labels = this.outputs.labels;
     this.mainRt.lines = this.outputs.lines;
     this.mainRt.boxes = this.outputs.boxes;
+    this.mainRt.tables = this.outputs.tables;
   }
 
   compile(program: Program): CompiledScript {
@@ -940,7 +943,7 @@ export class Compiler {
     if (user) return this.userCall(user, e.args, e.span, null);
     if (name === this.compilingFunction) throw new ScriptError(`'${name}' cannot call itself; recursion is not supported`, callee.span);
 
-    if (this.security && (name.startsWith('label.') || name.startsWith('line.') || name.startsWith('box.'))) throw new ScriptError(`'${name}' cannot be used inside request.security`, callee.span);
+    if (this.security && (name.startsWith('label.') || name.startsWith('line.') || name.startsWith('box.') || name.startsWith('table.'))) throw new ScriptError(`'${name}' cannot be used inside request.security`, callee.span);
     if (name === 'indicator' || name === 'strategy') return this.declarationCall(name, e.args, e.span);
     if (name === 'request.security') return this.securityCall(e.args, e.span);
     if (name === 'input' || name.startsWith('input.')) return this.inputCall(name, e.args, e.span);

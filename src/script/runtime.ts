@@ -7,7 +7,7 @@
  * stacking on top of them.
  */
 import type { Broker } from './strategy';
-import type { Box, Label, Line } from './values';
+import type { Box, Label, Line, Table } from './values';
 
 export interface Candle {
   timestamp: number;
@@ -175,6 +175,8 @@ export class Runtime {
   boxes: Box[] = [];
   /** How many boxes may exist at once; the oldest is dropped past this (max_boxes_count). */
   maxBoxes = DEFAULT_MAX_BOXES;
+  /** Tables the script has made and not deleted, oldest first, at most one per position. Shared with the script's outputs. */
+  tables: Table[] = [];
   /** Guards against runaway loops: iterations allowed per bar. */
   loopLimit = LOOP_LIMIT;
   loopCount = 0;

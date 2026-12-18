@@ -129,6 +129,90 @@ export class Line {
   }
 }
 
+export type TablePosition = 'top_left' | 'top_center' | 'top_right' | 'middle_left' | 'middle_center' | 'middle_right' | 'bottom_left' | 'bottom_center' | 'bottom_right';
+
+/** The most columns and rows a table keeps, so a script cannot ask for a grid it could never show. */
+export const MAX_TABLE_COLUMNS = 40;
+export const MAX_TABLE_ROWS = 40;
+
+/** One cell of a table. Colors are CSS, or null for the theme's own (text) or none (background). */
+export class TableCell {
+  text = '';
+  /** Width and height as a percent of the pane; 0 sizes the cell to its text. */
+  width = 0;
+  height = 0;
+  textColor: string | null = null;
+  bgcolor: string | null = null;
+  halign: BoxHalign = 'center';
+  valign: BoxValign = 'center';
+  textSize = 'normal';
+  /** Set on the top left cell of a merged block: how many columns and rows it covers. */
+  span: { columns: number; rows: number } | null = null;
+  /** Set on every other cell of a merged block: the column and row of the cell that covers it. */
+  coveredBy: [number, number] | null = null;
+}
+
+/**
+ * What table.new() returns: a grid drawn at a corner or edge of the pane, in screen space,
+ * so it stays put when the chart is panned or zoomed. Cells exist once the script touches them.
+ */
+export class Table {
+  /** True once table.delete() ran or a newer table took the position; it is no longer drawn. */
+  deleted = false;
+  private readonly grid = new Map<number, TableCell>();
+
+  constructor(
+    public position: TablePosition,
+    public readonly columns: number,
+    public readonly rows: number,
+    public bgcolor: string | null,
+    public frameColor: string | null,
+    public frameWidth: number,
+    public borderColor: string | null,
+    public borderWidth: number,
+  ) {}
+
+  /** The cell at a column and row, made on first use; undefined outside the table. */
+  cellAt(column: number, row: number): TableCell | undefined {
+    if (!Number.isInteger(column) || !Number.isInteger(row) || column < 0 || row < 0 || column >= this.columns || row >= this.rows) return undefined;
+    const key = row * MAX_TABLE_COLUMNS + column;
+    let cell = this.grid.get(key);
+    if (!cell) {
+      cell = new TableCell();
+      this.grid.set(key, cell);
+    }
+    return cell;
+  }
+
+  /** How many cells the script has touched. */
+  cellCount(): number {
+    return this.grid.size;
+  }
+
+  /** The touched cells with their column and row, in no set order. */
+  *cells(): IterableIterator<{ column: number; row: number; cell: TableCell }> {
+    for (const [key, cell] of this.grid) yield { column: key % MAX_TABLE_COLUMNS, row: Math.floor(key / MAX_TABLE_COLUMNS), cell };
+  }
+
+  /** Drops the cells from (c0, r0) to (c1, r1), merged blocks included. */
+  clear(c0: number, r0: number, c1: number, r1: number): void {
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.grid.delete(r * MAX_TABLE_COLUMNS + c);
+  }
+
+  /** Joins the block from (c0, r0) to (c1, r1) into its top left cell. Blocks it overlaps are split first. */
+  merge(c0: number, r0: number, c1: number, r1: number): void {
+    for (const { column, row, cell } of [...this.cells()]) {
+      if (!cell.span) continue;
+      if (column > c1 || column + cell.span.columns - 1 < c0 || row > r1 || row + cell.span.rows - 1 < r0) continue;
+      for (let r = row; r < row + cell.span.rows; r++) for (let c = column; c < column + cell.span.columns; c++) if (c !== column || r !== row) this.cellAt(c, r)!.coveredBy = null;
+      cell.span = null;
+    }
+    if (c0 === c1 && r0 === r1) return;
+    this.cellAt(c0, r0)!.span = { columns: c1 - c0 + 1, rows: r1 - r0 + 1 };
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (c !== c0 || r !== r0) this.cellAt(c, r)!.coveredBy = [c0, r0];
+  }
+}
+
 export type BoxHalign = 'left' | 'center' | 'right';
 export type BoxValign = 'top' | 'center' | 'bottom';
 export type BoxTextWrap = 'none' | 'auto';
@@ -199,6 +283,7 @@ export function typeName(v: unknown): string {
   if (v instanceof Label) return 'label';
   if (v instanceof Line) return 'line';
   if (v instanceof Box) return 'box';
+  if (v instanceof Table) return 'table';
   return 'value';
 }
 

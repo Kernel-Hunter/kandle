@@ -29,9 +29,9 @@ for (const y of YLOCS) CONSTANTS.set(`yloc.${y}`, y);
 for (const a of ['left', 'center', 'right', 'top', 'bottom']) CONSTANTS.set(`text.align_${a}`, a);
 
 /** An argument the script left out, so the default applies. */
-const given = (v: unknown): boolean => v !== undefined;
+export const given = (v: unknown): boolean => v !== undefined;
 
-function choice<T extends string>(v: unknown, options: readonly T[], fallback: T, what: string, name: string): T {
+export function choice<T extends string>(v: unknown, options: readonly T[], fallback: T, what: string, name: string): T {
   if (!given(v)) return fallback;
   if (typeof v === 'string' && (options as readonly string[]).includes(v)) return v as T;
   throw new BuiltinError(`${name}: ${what} must be one of ${options.join(', ')}`);
@@ -42,7 +42,7 @@ function colorOf(v: unknown, fallback: string): string | null {
   return v instanceof Color ? v.css() : null;
 }
 
-function textOf(v: unknown): string {
+export function textOf(v: unknown): string {
   if (typeof v !== 'string') return '';
   return v.length > MAX_LABEL_TEXT ? v.slice(0, MAX_LABEL_TEXT) : v;
 }
