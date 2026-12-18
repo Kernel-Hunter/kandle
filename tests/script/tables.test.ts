@@ -130,6 +130,10 @@ describe('table setters', () => {
     expect([t.bgcolor, t.cellAt(1, 1)!.text]).toEqual(['rgb(255,82,82)', 'z']);
   });
 
+  it('rejects a text size that is an inherited object name', () => {
+    expect(runError(`${T}table.set_cell_text_size(t, 1, 1, "constructor")`)).toMatch(/text_size/);
+  });
+
   it('rejects an unknown text size', () => {
     expect(runError(`${T}table.set_cell_text_size(t, 1, 1, "huge2")`)).toMatch(/text_size/);
   });
@@ -149,6 +153,18 @@ describe('table.merge_cells, clear and delete', () => {
     expect(t.cellAt(2, 2)!.text).toBe('x');
     const [all] = tablesOf('var t = table.new(position.top_left, 2, 2)\ntable.cell(t, 1, 1, "x")\ntable.clear(t)');
     expect(all.cellAt(1, 1)!.text).toBe('');
+  });
+
+  it('clearing part of a merged block splits the block, so no cell stays hidden', () => {
+    const [t] = tablesOf('var t = table.new(position.top_left, 3, 1)\ntable.cell(t, 0, 0, "wide")\ntable.merge_cells(t, 0, 0, 2, 0)\ntable.clear(t, 0, 0, 0, 0)');
+    expect(t.cellAt(1, 0)!.coveredBy).toBeNull();
+    expect(t.cellAt(2, 0)!.coveredBy).toBeNull();
+    const [u] = tablesOf('var t = table.new(position.top_left, 3, 1)\ntable.cell(t, 0, 0, "wide")\ntable.merge_cells(t, 0, 0, 2, 0)\ntable.clear(t, 2, 0, 2, 0)');
+    expect(u.cellAt(0, 0)!.span).toBeNull();
+  });
+
+  it('errors for a clear range outside the table', () => {
+    expect(runError('var t = table.new(position.top_left, 2, 2)\ntable.clear(t, 5, 5, 9, 9)')).toMatch(/outside the table/);
   });
 
   it('deletes a table so it is not drawn', () => {
@@ -223,6 +239,13 @@ describe('layoutTable', () => {
     expect(head.w).toBe(l.w);
     expect(head.w).toBeGreaterThanOrEqual(measure('a very long heading') + 12);
     expect(l.cells.find((c) => c.column === 1 && c.row === 0)).toBeUndefined();
+  });
+
+  it('gives every grid position a border rectangle, touched or not, and one for a merged block', () => {
+    const t = make('var t = table.new(position.top_left, 3, 2)\ntable.cell(t, 0, 0, "head")\ntable.merge_cells(t, 0, 0, 1, 0)\ntable.cell(t, 2, 1, "z")');
+    const l = layoutTable(t, 600, 300, measure);
+    expect(l.grid).toHaveLength(5);
+    expect(l.grid.find((g) => g.x === 0 && g.y === 0)!.w).toBe(l.colWidths[0] + l.colWidths[1]);
   });
 
   it('counts the lines of multi-line text for the row height', () => {

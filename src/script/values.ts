@@ -194,19 +194,30 @@ export class Table {
     for (const [key, cell] of this.grid) yield { column: key % MAX_TABLE_COLUMNS, row: Math.floor(key / MAX_TABLE_COLUMNS), cell };
   }
 
-  /** Drops the cells from (c0, r0) to (c1, r1), merged blocks included. */
-  clear(c0: number, r0: number, c1: number, r1: number): void {
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.grid.delete(r * MAX_TABLE_COLUMNS + c);
+  /** The cell at a column and row if the script has touched it. */
+  peek(column: number, row: number): TableCell | undefined {
+    return this.grid.get(row * MAX_TABLE_COLUMNS + column);
   }
 
-  /** Joins the block from (c0, r0) to (c1, r1) into its top left cell. Blocks it overlaps are split first. */
-  merge(c0: number, r0: number, c1: number, r1: number): void {
+  /** Splits every merged block that touches the area from (c0, r0) to (c1, r1) back into single cells. */
+  private unmerge(c0: number, r0: number, c1: number, r1: number): void {
     for (const { column, row, cell } of [...this.cells()]) {
       if (!cell.span) continue;
       if (column > c1 || column + cell.span.columns - 1 < c0 || row > r1 || row + cell.span.rows - 1 < r0) continue;
       for (let r = row; r < row + cell.span.rows; r++) for (let c = column; c < column + cell.span.columns; c++) if (c !== column || r !== row) this.cellAt(c, r)!.coveredBy = null;
       cell.span = null;
     }
+  }
+
+  /** Drops the cells from (c0, r0) to (c1, r1); merged blocks that touch the range are split first. */
+  clear(c0: number, r0: number, c1: number, r1: number): void {
+    this.unmerge(c0, r0, c1, r1);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.grid.delete(r * MAX_TABLE_COLUMNS + c);
+  }
+
+  /** Joins the block from (c0, r0) to (c1, r1) into its top left cell. Blocks it overlaps are split first. */
+  merge(c0: number, r0: number, c1: number, r1: number): void {
+    this.unmerge(c0, r0, c1, r1);
     if (c0 === c1 && r0 === r1) return;
     this.cellAt(c0, r0)!.span = { columns: c1 - c0 + 1, rows: r1 - r0 + 1 };
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (c !== c0 || r !== r0) this.cellAt(c, r)!.coveredBy = [c0, r0];

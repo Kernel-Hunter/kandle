@@ -28,7 +28,7 @@ function tableTarget(id: unknown, name: string): Table | null {
 
 function sizeOf(v: unknown, name: string, fallback: string): string {
   if (!given(v)) return fallback;
-  if (typeof v === 'string' && v in BOX_TEXT_SIZES) return v;
+  if (typeof v === 'string' && Object.hasOwn(BOX_TEXT_SIZES, v)) return v;
   throw new BuiltinError(`${name}: text_size must be one of ${Object.keys(BOX_TEXT_SIZES).map((s) => `size.${s}`).join(', ')}`);
 }
 
@@ -149,8 +149,15 @@ fn(
   ([id, c0, r0, c1, r1]) => {
     const t = tableTarget(id, 'table.clear');
     if (!t) return NaN;
-    const at = (v: unknown, fallback: number, max: number): number => (given(v) ? Math.max(0, Math.min(max, indexOf(v, 'index', 'table.clear'))) : fallback);
-    t.clear(at(c0, 0, t.columns - 1), at(r0, 0, t.rows - 1), at(c1, t.columns - 1, t.columns - 1), at(r1, t.rows - 1, t.rows - 1));
+    const at = (v: unknown, fallback: number, count: number, what: string): number => {
+      if (!given(v)) return fallback;
+      const i = indexOf(v, what, 'table.clear');
+      if (i < 0 || i >= count) throw new BuiltinError(`table.clear: ${what} ${i} is outside the table, which has ${count} ${what}s`);
+      return i;
+    };
+    const x0 = at(c0, 0, t.columns, 'column');
+    const y0 = at(r0, 0, t.rows, 'row');
+    t.clear(x0, y0, at(c1, t.columns - 1, t.columns, 'column'), at(r1, t.rows - 1, t.rows, 'row'));
     return NaN;
   },
   { mutates: true },

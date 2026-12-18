@@ -30,6 +30,8 @@ export interface TableLayout {
   colWidths: number[];
   rowHeights: number[];
   cells: LaidOutCell[];
+  /** One rectangle per grid position that is not covered by a merged block (a merged block is one), for borders. */
+  grid: Array<{ x: number; y: number; w: number; h: number }>;
 }
 
 /** The pixel size for a text size name; size.auto draws as size.normal. */
@@ -115,5 +117,15 @@ export function layoutTable(table: Table, paneW: number, paneH: number, measure:
     item.w = xs[item.column + cols] - xs[item.column];
     item.h = ys[item.row + rows] - ys[item.row];
   }
-  return { x, y, w, h, colWidths, rowHeights, cells: items };
+  const grid: TableLayout['grid'] = [];
+  for (let r = 0; r < table.rows; r++) {
+    for (let c = 0; c < table.columns; c++) {
+      const cell = table.peek(c, r);
+      if (cell?.coveredBy) continue;
+      const cols = cell?.span?.columns ?? 1;
+      const rows = cell?.span?.rows ?? 1;
+      grid.push({ x: xs[c], y: ys[r], w: xs[c + cols] - xs[c], h: ys[r + rows] - ys[r] });
+    }
+  }
+  return { x, y, w, h, colWidths, rowHeights, cells: items, grid };
 }

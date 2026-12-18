@@ -642,10 +642,10 @@ function drawTables(v: View, engine: ScriptEngine, themeFg: string): void {
       ctx.strokeStyle = table.borderColor;
       ctx.lineWidth = table.borderWidth;
       ctx.beginPath();
-      for (const c of lay.cells) {
-        const x0 = crisp(ox + c.x, table.borderWidth);
-        const y0 = crisp(oy + c.y, table.borderWidth);
-        ctx.rect(x0, y0, crisp(ox + c.x + c.w, table.borderWidth) - x0, crisp(oy + c.y + c.h, table.borderWidth) - y0);
+      for (const g of lay.grid) {
+        const x0 = crisp(ox + g.x, table.borderWidth);
+        const y0 = crisp(oy + g.y, table.borderWidth);
+        ctx.rect(x0, y0, crisp(ox + g.x + g.w, table.borderWidth) - x0, crisp(oy + g.y + g.h, table.borderWidth) - y0);
       }
       ctx.stroke();
     }
