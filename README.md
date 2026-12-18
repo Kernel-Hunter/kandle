@@ -30,7 +30,7 @@
 ## What is different
 
 - **Free, no sign-up, in your browser.** There is no account and no server of ours. Charts, scripts and keys stay in local storage.
-- **Live exchange data with no key.** Binance, Coinbase, Bybit, OKX and Kraken stream straight to your browser. Blofin, MEXC and Hyperliquid perpetuals load from a [CCXT HTTP API](docs/ccxt.md).
+- **Live exchange data with no key.** Binance, Coinbase, Bybit, OKX and Kraken stream straight to your browser. Blofin, MEXC, Hyperliquid and any other CCXT exchange (spot or perpetual) load from a [CCXT HTTP API](docs/ccxt.md).
 - **Your AI agent can draw on your chart.** `kandle-mcp` has 28 tools: read candles and indicators, draw levels and Fibonacci retracements, set alerts, run scripts, take screenshots. You watch it happen.
 - **Scripts with `ta.*` functions.** Write indicators and strategies in Kandle Script (`ta.sma`, `ta.ema`, `ta.rsi`, `ta.crossover` and more) in the editor under the chart.
 - **Backtests you can repeat without a browser.** `pnpm backtest` runs a strategy on a CSV file and writes `trades.csv` and `summary.json`. See [examples/backtest](examples/backtest).
@@ -180,7 +180,7 @@ Settings: `--port` or `KANDLE_PORT` (default 7457, change the port in the Agent 
 
 ## Features
 
-- **Live crypto with no key.** Binance, Coinbase, Bybit, OKX and Kraken, with history over REST and updates over websockets. Blofin, MEXC and Hyperliquid perpetuals come from a CCXT HTTP API. See [CCXT perpetuals](docs/ccxt.md).
+- **Live crypto with no key.** Binance, Coinbase, Bybit, OKX and Kraken, with history over REST and updates over websockets. Blofin, MEXC, Hyperliquid and other CCXT exchanges come from a CCXT HTTP API. See [CCXT markets](docs/ccxt.md).
 - **Stocks, ETFs and forex.** Twelve Data, Alpaca or Polygon with your own free API key, or your own [CSV files](#csv-import).
 - **36 indicators and the usual drawing tools.** Ichimoku Cloud, a volume profile, trend lines, channels, Fibonacci retracement, price ranges and notes.
 - **Your own scripts.** Write indicators in Kandle Script in an editor under the chart, with 16 examples and `request.security`. See [Scripts](#scripts).
@@ -229,7 +229,7 @@ Keys stay in your browser and only go to that provider's API.
 
 <br>
 
-- Live crypto candles from Binance, Coinbase, Bybit, OKX and Kraken public market data, with no key. History loads over REST and updates stream over websockets. Blofin, MEXC and Hyperliquid perpetuals load from a CCXT HTTP API and refresh on a short poll. See [CCXT perpetuals](docs/ccxt.md).
+- Live crypto candles from Binance, Coinbase, Bybit, OKX and Kraken public market data, with no key. History loads over REST and updates stream over websockets. Blofin, MEXC, Hyperliquid and other CCXT exchanges, spot or perpetual, load from a CCXT HTTP API and refresh on a short poll. See [CCXT markets](docs/ccxt.md).
 - US and global stocks, ETFs and forex from Twelve Data, Alpaca or Polygon with your own free API key. See [Data sources](#data-sources).
 - Your own OHLCV data from a CSV file, kept in your browser. See [CSV import](#csv-import). Your own trades from a CSV file can be shown on top as arrows, see [Importing your trades](#importing-your-trades).
 - Symbol search for the chosen source, with Crypto, Stock, ETF, Forex, Index and CSV badges.
@@ -298,25 +298,26 @@ Click **Data** in the top bar to see every source, add keys and test them. In sy
 | Bybit | Crypto | No | Live |
 | OKX | Crypto | No | Live |
 | Kraken | Crypto | No | Live. History is limited to the latest 720 bars per timeframe. |
-| Blofin | Crypto perpetuals | No | Polled every few seconds from a CCXT HTTP API |
-| MEXC | Crypto perpetuals | No | Polled every few seconds from a CCXT HTTP API |
-| Hyperliquid | Crypto perpetuals | No | Polled every few seconds from a CCXT HTTP API |
-| CCXT | Crypto perpetuals (Blofin) | No | Same API. `source=ccxt&exchange=` picks Blofin, MEXC or Hyperliquid |
+| Blofin | Crypto spot and perpetuals | No | Polled every few seconds from a CCXT HTTP API |
+| MEXC | Crypto spot and perpetuals | No | Polled every few seconds from a CCXT HTTP API |
+| Hyperliquid | Crypto spot and perpetuals | No | Polled every few seconds from a CCXT HTTP API |
+| CCXT | Crypto spot and perpetuals | No | Same API. `exchange=` selects Blofin, MEXC, Hyperliquid, KuCoin, or any other CCXT id |
 | Twelve Data | Stocks, ETFs, forex, crypto | Free key | Live for the symbols your plan streams, otherwise refreshed once a minute |
 | Alpaca | US stocks and ETFs | Free key ID and secret | Live from the IEX feed (volume covers IEX trades only) |
 | Polygon | Stocks, ETFs, forex, crypto, indices | Free key | End of day on the free plan, marked Delayed |
 | CSV | Your own data | No | Never. See [CSV import](#csv-import) |
 
-### CCXT perpetuals
+### CCXT markets
 
-Blofin, MEXC and Hyperliquid load perpetual swaps from a CCXT HTTP API. There is no key in the browser. The API base is the `ccxtApi` query parameter, or `VITE_CCXT_API_BASE` when you build, or `/api/ccxt` on the same origin. `BASE_PATH=/kandle/` does not prefix that path.
+Blofin, MEXC and Hyperliquid load spot and perpetual markets from a CCXT HTTP API. There is no key in the browser. The API base is the `ccxtApi` query parameter, or `VITE_CCXT_API_BASE` when you build, or `/api/ccxt` on the same origin. `BASE_PATH=/kandle/` does not prefix that path. A same-origin API is what lets the chart use an exchange whose own REST API does not send browser CORS headers. KuCoin is one example.
 
 ```
 ?symbol=BTC-USDT&source=blofin&tf=5m
 ?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=30m
+?symbol=BTC-USDT&source=ccxt&exchange=kucoin&tf=5m
 ```
 
-`BTC/USDT` and `BTCUSDT` both open `BTC-USDT`. Scrolling left loads older bars. The latest bar is polled every few seconds, and that poll stops when the symbol or timeframe changes. `ccxt` with no `exchange` is Blofin. Share links, `?embed=1` and `kandle-mcp` (`set_symbol`, `set_timeframe`, `draw`, `screenshot`, `get_share_link`) use these source ids like any other exchange. The wire format for an embed that already contains entry, stop, target and invalidation lines is in [docs/ccxt.md](docs/ccxt.md).
+`BTC/USDT` and `BTCUSDT` both open `BTC-USDT`. Scrolling left loads older bars. The latest bar is polled every few seconds, and that poll stops when the symbol or timeframe changes. `ccxt` with no `exchange` is Blofin. `exchange=kucoin` (or any other safe CCXT id) is stored as `ccxt:kucoin`. Spot and perpetual markets are both listed; when they share a symbol the perpetual keeps it and the spot is `BTC-USDT:spot`. Share links, `?embed=1` and `kandle-mcp` (`set_symbol`, `set_timeframe`, `draw`, `screenshot`, `get_share_link`) use these sources like any other exchange. The wire format for an embed that already contains entry, stop, target and invalidation lines is in [docs/ccxt.md](docs/ccxt.md).
 
 Free keys:
 
@@ -684,7 +685,7 @@ https://kernel-hunter.github.io/kandle/?symbol=ETHUSDT&source=binance&tf=4h&ind=
 |---|---|---|
 | `symbol` | Required. `ETHUSDT`, `ETH/USDT` and `ETH-USDT` all work | |
 | `source` | A source id, including `blofin`, `mexc`, `hyperliquid` and `ccxt` | `binance` |
-| `exchange` | With `source=ccxt`: `blofin` (default), `mexc` or `hyperliquid` | `blofin` |
+| `exchange` | With `source=ccxt`: `blofin` (default), `mexc`, `hyperliquid`, `kucoin`, or any other CCXT id | `blofin` |
 | `tf` | `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w` | `1h` |
 | `ind` | Comma list. `RSI` uses the default length, `EMA:20:50` sets lengths | none |
 | `type` | `candles`, `hollow_candles`, `bars`, `line`, `area`, `heikin_ashi` | your own |

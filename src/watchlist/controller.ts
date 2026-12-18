@@ -1,3 +1,4 @@
+import { isCcxtBackedSource } from '../data/ccxt';
 import { ProviderError, RateLimitError, errorMessage } from '../data/http';
 import { computeChange, type Ticker, type TickerFeed } from '../data/tickers';
 import type { TimeframeId } from '../data/timeframes';
@@ -386,7 +387,7 @@ export class WatchlistController {
   private pollTick(sourceId: string, poller: { timer: ReturnType<typeof setTimeout> | null }): void {
     if (this.pollers.get(sourceId) !== poller) return;
     poller.timer = null;
-    const plan = (this.deps.pollPlan ?? POLL_PLAN)[sourceId] ?? DEFAULT_POLL;
+    const plan = (this.deps.pollPlan ?? POLL_PLAN)[sourceId] ?? (isCcxtBackedSource(sourceId) ? CCXT_POLL : DEFAULT_POLL);
     const now = this.now();
     const due = this.config.items
       .filter((i) => i.source === sourceId)

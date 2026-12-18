@@ -2,7 +2,7 @@ import { AlpacaSource } from './alpaca';
 import { BinanceSource } from './binance';
 import { BybitSource } from './bybit';
 import { CoinbaseSource } from './coinbase';
-import { createCcxtSources } from './ccxt';
+import { ccxtExchangeFromSourceId, createCcxtSources, dynamicCcxtSource } from './ccxt';
 import { CsvSource } from './csv';
 import { keyStore } from './keys';
 import { KrakenSource } from './kraken';
@@ -38,8 +38,23 @@ export function hasKey(source: DataSource): boolean {
   return keyStore().has(source.id, source.auth.fields.map((f) => f.id));
 }
 
+const BUILTIN_CCXT = new Set(['blofin', 'mexc', 'hyperliquid', 'ccxt']);
+
+/**
+ * A registered source, or a CCXT exchange addressed as `ccxt:<id>` (KuCoin is `ccxt:kucoin`).
+ * `ccxt:blofin` is the Blofin source. Unknown ids are missing; `getSource` still falls back to Binance.
+ */
+export function findSource(id: string): DataSource | undefined {
+  const listed = SOURCES.find((s) => s.id === id);
+  if (listed) return listed;
+  const exchange = ccxtExchangeFromSourceId(id);
+  if (!exchange) return undefined;
+  if (BUILTIN_CCXT.has(exchange)) return SOURCES.find((s) => s.id === exchange);
+  return dynamicCcxtSource(exchange);
+}
+
 export function getSource(id: string): DataSource {
-  return SOURCES.find((s) => s.id === id) ?? SOURCES[0];
+  return findSource(id) ?? SOURCES[0];
 }
 
 const SYMBOL_CACHE_TTL = 24 * 60 * 60 * 1000;

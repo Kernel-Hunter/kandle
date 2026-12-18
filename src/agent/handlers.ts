@@ -77,6 +77,8 @@ export interface LayoutLike {
 export interface HostEnv {
   pane(index: number): PaneLike | null;
   sources(): string[];
+  /** True for a source the app can load, including `ccxt:<exchange>` ids that are not in `sources()`. */
+  hasSource?(id: string): boolean;
   symbols(source: string): Promise<SymbolMeta[]>;
   /** Provider-side search, for sources whose symbol list is only a short popular set. */
   searchSymbols?(source: string, query: string): Promise<SymbolMeta[]>;
@@ -304,7 +306,7 @@ export function createHandlers(env: HostEnv): Record<BridgeMethod, Handler> {
   };
 
   const resolveIn = async (source: string, symbol: string): Promise<SymbolMeta> => {
-    if (!env.sources().includes(source)) throw new Error(`Unknown exchange ${source}. Use one of ${env.sources().join(', ')}.`);
+    if (!env.sources().includes(source) && env.hasSource?.(source) !== true) throw new Error(`Unknown exchange ${source}. Use one of ${env.sources().join(', ')}.`);
     try {
       return resolveSymbol(await env.symbols(source), symbol);
     } catch (error) {

@@ -1,6 +1,8 @@
-# CCXT perpetuals
+# CCXT markets
 
-Kandle can chart perpetual swaps from a read-only CCXT HTTP API. Blofin, MEXC and Hyperliquid are built in. The `ccxt` source is Blofin.
+Kandle can chart spot and perpetual markets from a read-only CCXT HTTP API. Blofin, MEXC and Hyperliquid are built in. The `ccxt` source is Blofin unless a link sets `exchange`.
+
+Any other CCXT exchange id works the same way: `?source=ccxt&exchange=kucoin` opens KuCoin as source `ccxt:kucoin`. That is useful when an exchange's own REST API does not send browser CORS headers, so the page cannot call it directly. KuCoin's public market API is one of those. A same-origin CCXT HTTP API can fetch it and hand candles to the chart.
 
 No API key is stored in the browser. The chart only sends GET requests.
 
@@ -23,18 +25,20 @@ The default is an absolute path. A subpath build (`BASE_PATH=/kandle/`) still re
 `GET {base}/exchanges`
 
 ```json
-{"exchanges": ["blofin", "mexc", "hyperliquid"], "default": "blofin"}
+{"exchanges": ["blofin", "mexc", "hyperliquid", "kucoin"], "default": "blofin"}
 ```
 
-The chart's sources already name their exchange, so it loads markets directly. The route is the discovery document for the same backend.
+The chart does not call this before loading a symbol. Built-in sources already name their exchange, and `ccxt:<id>` is taken from the link. The route is the discovery document for the same backend. An id is a lowercase CCXT id of at most 32 characters (`kucoin`, `gateio`, `binanceusdm`): letters, digits, `_` and `-`, starting and ending with a letter or digit.
 
 `GET {base}/markets?exchange=blofin`
 
 ```json
-{"exchange": "blofin", "markets": [{"symbol": "BTC-USDT", "base": "BTC", "quote": "USDT", "type": "swap", "active": true}]}
+{"exchange": "kucoin", "markets": [{"symbol": "BTC-USDT", "base": "BTC", "quote": "USDT", "type": "spot", "active": true}, {"symbol": "BTC-USDT", "base": "BTC", "quote": "USDT", "type": "swap", "active": true}]}
 ```
 
-Only `type: "swap"` is listed. `active: false` is skipped. A missing `type` is kept. Optional `pricePrecision` / `tickSize` and `volumePrecision` / `stepSize` set the price scale. Without them the chart uses 2 and 4 decimals.
+`type: "spot"` and `type: "swap"` are both listed. `active: false` is skipped. A missing `type` is kept and labelled as a perpetual, which is what a swap-only list already showed. Other types are skipped. Optional `pricePrecision` / `tickSize` and `volumePrecision` / `stepSize` set the price scale. Without them the chart uses 2 and 4 decimals.
+
+If spot and swap already use different symbols (`ETH/USDT` and `ETH/USDT:USDT`), both are kept. If they share one symbol, the swap keeps it so an existing perpetual URL still matches, and the spot symbol becomes `BTC-USDT:spot`. Search shows `BTC/USDT spot` and `BTC/USDT perpetual`.
 
 `GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&timeframe=5m&limit=500&since=<ms>&until=<ms>`
 
@@ -71,13 +75,14 @@ Readable links (no drawings):
 ?symbol=BTC-USDT&source=blofin&tf=5m
 ?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=30m
 ?symbol=BTC/USDT&source=hyperliquid&tf=1H
+?symbol=BTC-USDT&source=ccxt&exchange=kucoin&tf=5m
 ```
 
-`source=ccxt` with no `exchange`, or with `exchange=blofin`, opens Blofin. `exchange` is only applied when `source=ccxt`. `BTC/USDT`, `BTC_USDT` and `BTCUSDT` become `BTC-USDT`.
+`source=ccxt` with no `exchange`, or with `exchange=blofin`, opens Blofin. `exchange=mexc` and `exchange=hyperliquid` open those built-in sources. Any other safe id, such as `kucoin`, is stored as `ccxt:kucoin` in the chart and in share links. `exchange` is only applied when `source=ccxt`. A value with a space, a slash, or other punctuation is rejected. `BTC/USDT`, `BTC_USDT` and `BTCUSDT` become `BTC-USDT`.
 
 `tf` accepts the id or the button label in any case: `30m`, `1h`, `1H`, `1d`, `1D`, `1w`, `1W`.
 
-Agents use the same ids with `kandle-mcp`: `set_symbol` `exchange` is `blofin`, `mexc`, `hyperliquid` or `ccxt`, and `set_timeframe` accepts `30m`. `draw`, `screenshot` and `get_share_link` (with `embed: true`) work on these sources the same way as on Binance. These sources need no key, including inside `?embed=1`.
+Agents use `kandle-mcp` the same way. `set_symbol` `exchange` is a built-in source id, or `ccxt:<id>` such as `ccxt:kucoin`. `set_timeframe` accepts `30m`. `draw`, `screenshot` and `get_share_link` (with `embed: true`) work on these sources the same way as on Binance. These sources need no key, including inside `?embed=1`.
 
 ## Embed a chart that already has levels
 
@@ -94,7 +99,7 @@ The JSON is format version 1:
 | Key | Meaning |
 | --- | --- |
 | `v` | `1` |
-| `s` | Source id: `blofin`, `mexc`, `hyperliquid` or `ccxt` |
+| `s` | Source id: `blofin`, `mexc`, `hyperliquid`, `ccxt`, or `ccxt:<exchange>` such as `ccxt:kucoin` |
 | `y` | Symbol, such as `BTC-USDT` |
 | `t` | Timeframe id: `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1D`, `1W` |
 | `d` | Drawings. Each row is `[overlay, [time, price, ...], text]` |

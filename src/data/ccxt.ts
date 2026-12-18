@@ -4,15 +4,18 @@ import { startPolling } from './live';
 import type { Candle, DataSource, FetchCandlesOptions, FetchLike, SubscribeOptions, SymbolMeta } from './types';
 
 /**
- * Perpetual swaps through a CCXT HTTP API.
+ * Spot and perpetual markets through a CCXT HTTP API.
  *
  * The chart calls a read-only JSON backend. The base URL is the `ccxtApi` query
  * parameter, then `VITE_CCXT_API_BASE`, then `/api/ccxt`. The default is an absolute
  * path, so a subpath build (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the
- * same origin.
+ * same origin. That matters for exchanges whose public REST API does not send
+ * browser CORS headers (KuCoin is one): the page and the API share an origin.
  *
  * Registered sources are `blofin` (the default exchange), `mexc`, `hyperliquid`,
- * and `ccxt` (also Blofin). A link `?source=ccxt&exchange=mexc` selects MEXC.
+ * and `ccxt` (also Blofin). `?source=ccxt&exchange=mexc` still selects MEXC.
+ * Any other CCXT id, such as `kucoin` or `gateio`, is `ccxt:<id>`. The id is
+ * checked locally, so loading a chart does not wait on `GET /exchanges`.
  * Older pages use `until` (exclusive) and `since`. The live candle is a short poll
  * of `/ohlcv` and `/ticker`, and the poll stops when the chart unsubscribes.
  */
@@ -21,7 +24,7 @@ export const CCXT_EXCHANGES = ['blofin', 'mexc', 'hyperliquid'] as const;
 export type CcxtExchangeId = (typeof CCXT_EXCHANGES)[number];
 export const DEFAULT_CCXT_EXCHANGE: CcxtExchangeId = 'blofin';
 
-/** Source ids that load perpetuals from the CCXT HTTP API. `ccxt` is Blofin. */
+/** Built-in source ids. `ccxt` is Blofin. Other exchanges use `ccxt:<id>`. */
 export const CCXT_SOURCE_IDS = ['blofin', 'mexc', 'hyperliquid', 'ccxt'] as const;
 export type CcxtSourceId = (typeof CCXT_SOURCE_IDS)[number];
 
@@ -50,8 +53,67 @@ const VENUE_NAMES: Record<CcxtSourceId, string> = {
   ccxt: 'CCXT',
 };
 
+/** Names that are not a simple capitalisation of the CCXT id. */
+const EXCHANGE_LABELS: Record<string, string> = {
+  blofin: 'Blofin',
+  mexc: 'MEXC',
+  hyperliquid: 'Hyperliquid',
+  kucoin: 'KuCoin',
+  binance: 'Binance',
+  binanceus: 'Binance US',
+  binanceusdm: 'Binance USD-M',
+  binancecoinm: 'Binance COIN-M',
+  gateio: 'Gate.io',
+  okx: 'OKX',
+  bybit: 'Bybit',
+  bitget: 'Bitget',
+  htx: 'HTX',
+  kraken: 'Kraken',
+  krakenfutures: 'Kraken Futures',
+  coinbase: 'Coinbase',
+  coinbaseinternational: 'Coinbase International',
+};
+
+/** Lowercase letters, digits, `_` and `-`, 1 to 32 characters, starting and ending with a letter or digit. */
+const EXCHANGE_ID = /^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$/;
+const CCXT_SOURCE_PREFIX = 'ccxt:';
+
 export function isCcxtSourceId(id: string): id is CcxtSourceId {
   return (CCXT_SOURCE_IDS as readonly string[]).includes(id);
+}
+
+/**
+ * A CCXT exchange id that is safe to put in a query string: `kucoin`, `gateio`, `binanceusdm`.
+ * Empty, too long, uppercase-only input is lowercased first. Spaces and other punctuation are rejected.
+ */
+export function canonicalCcxtExchangeId(raw: string): string | null {
+  const id = raw.trim().toLowerCase();
+  if (id.length < 1 || id.length > 32 || !EXCHANGE_ID.test(id)) return null;
+  return id;
+}
+
+/** Label for a chart header or symbol search, derived from the exchange id. */
+export function ccxtExchangeLabel(exchange: string): string {
+  const id = canonicalCcxtExchangeId(exchange);
+  if (!id) return 'CCXT';
+  const known = EXCHANGE_LABELS[id];
+  if (known) return known;
+  return id
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((part) => (part.length <= 3 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
+    .join(' ');
+}
+
+/** The exchange inside `ccxt:kucoin`, or null when `id` is not that form. */
+export function ccxtExchangeFromSourceId(id: string): string | null {
+  if (!id.startsWith(CCXT_SOURCE_PREFIX)) return null;
+  return canonicalCcxtExchangeId(id.slice(CCXT_SOURCE_PREFIX.length));
+}
+
+/** Built-in CCXT sources and `ccxt:<exchange>`. */
+export function isCcxtBackedSource(id: string): boolean {
+  return isCcxtSourceId(id) || ccxtExchangeFromSourceId(id) !== null;
 }
 
 export function ccxtTimeframe(timeframe: TimeframeId): string {
@@ -59,17 +121,20 @@ export function ccxtTimeframe(timeframe: TimeframeId): string {
 }
 
 /**
- * `source=ccxt` plus optional `exchange` becomes a registered source id.
- * `exchange` is only read when the source is `ccxt`. A specific source such as
- * `blofin` stays that source. Returns an error message when `exchange` is unknown.
+ * `source=ccxt` plus optional `exchange` becomes a source id.
+ * `exchange` is only read when the source is `ccxt`. `blofin`, `mexc`, `hyperliquid`
+ * and `ccxt` stay their built-in ids. Any other safe id becomes `ccxt:<id>` (KuCoin is
+ * `ccxt:kucoin`). A specific source such as `blofin` ignores `exchange`.
  */
 export function resolveCcxtSourceParam(source: string, exchange: string | null): { id: string } | { error: string } {
   const id = source.trim().toLowerCase();
   if (id !== 'ccxt') return { id };
-  const picked = (exchange ?? '').trim().toLowerCase();
-  if (!picked || picked === 'blofin') return { id: 'blofin' };
-  if (picked === 'mexc' || picked === 'hyperliquid' || picked === 'ccxt') return { id: picked };
-  return { error: `The CCXT exchange "${picked.slice(0, 24)}" is not one of blofin, mexc, hyperliquid.` };
+  const picked = (exchange ?? '').trim();
+  if (!picked) return { id: 'blofin' };
+  const exchangeId = canonicalCcxtExchangeId(picked);
+  if (!exchangeId) return { error: `The CCXT exchange "${picked.slice(0, 24)}" is not a valid exchange id.` };
+  if (exchangeId === 'blofin' || exchangeId === 'mexc' || exchangeId === 'hyperliquid' || exchangeId === 'ccxt') return { id: exchangeId };
+  return { id: `ccxt:${exchangeId}` };
 }
 
 /** `BTC/USDT`, `BTC_USDT` and `BTCUSDT` become `BTC-USDT`. Symbols that already use `-` or `:` stay. */
@@ -82,8 +147,9 @@ export function normalizeCcxtSymbol(raw: string): string {
   return symbol;
 }
 
-export function isCcxtExchangeId(id: string): id is CcxtExchangeId {
-  return (CCXT_EXCHANGES as readonly string[]).includes(id);
+/** True for any safe CCXT exchange id, including ones that are not built-in sources. */
+export function isCcxtExchangeId(id: string): boolean {
+  return canonicalCcxtExchangeId(id) !== null;
 }
 
 /** Turns a configured base into an origin plus path, or null when it is not a usable URL. */
@@ -183,32 +249,74 @@ function pairFromSymbol(symbol: string): { base: string; quote: string } {
   return { base: symbol, quote: '' };
 }
 
-/** Keeps active swap markets. A missing `type` is kept; `active: false` and other types are not. */
+function marketName(base: string, quote: string, type: string | undefined): string {
+  const pair = quote ? `${base}/${quote}` : base;
+  if (type === 'spot') return `${pair} spot`;
+  // Untyped rows stay labelled as perpetuals, which is what swap-only payloads already showed.
+  if (type === 'swap' || type === undefined) return quote ? `${pair} perpetual` : pair;
+  return pair;
+}
+
+interface ParsedMarket {
+  symbol: string;
+  base: string;
+  quote: string;
+  type?: string;
+  pricePrecision: number;
+  volumePrecision: number;
+}
+
+/**
+ * Keeps active spot and swap markets. A missing `type` is kept; `active: false` and
+ * other types (futures, options) are not. When spot and swap share one symbol, the
+ * swap keeps it so existing perpetual URLs still match, and the spot symbol gains `:spot`.
+ * Symbols that already differ, such as `BTC/USDT` and `BTC/USDT:USDT`, are left alone.
+ */
 export function parseCcxtMarkets(json: unknown, venue: string): SymbolMeta[] {
   const markets = (json as { markets?: unknown })?.markets;
   if (!Array.isArray(markets)) throw new Error('Unexpected markets payload from the CCXT API');
-  const out: SymbolMeta[] = [];
+  const pending: ParsedMarket[] = [];
   for (const raw of markets) {
     if (!raw || typeof raw !== 'object') continue;
     const row = raw as Record<string, unknown>;
     if (row.active === false) continue;
-    if (typeof row.type === 'string' && row.type !== 'swap') continue;
+    const type = typeof row.type === 'string' && row.type ? row.type : undefined;
+    if (type && type !== 'swap' && type !== 'spot') continue;
     if (typeof row.symbol !== 'string' || !row.symbol.trim()) continue;
     const guessed = pairFromSymbol(row.symbol);
-    const base = typeof row.base === 'string' && row.base ? row.base : guessed.base;
-    const quote = typeof row.quote === 'string' ? row.quote : guessed.quote;
-    out.push({
+    pending.push({
       symbol: row.symbol,
-      base,
-      quote,
+      base: typeof row.base === 'string' && row.base ? row.base : guessed.base,
+      quote: typeof row.quote === 'string' ? row.quote : guessed.quote,
+      ...(type ? { type } : {}),
       pricePrecision: precisionField(row, 'pricePrecision', 'tickSize', 2),
       volumePrecision: precisionField(row, 'volumePrecision', 'stepSize', 4),
-      market: 'crypto',
-      name: quote ? `${base}/${quote} perpetual` : base,
-      exchange: venue,
     });
   }
-  return out.sort((a, b) => a.symbol.localeCompare(b.symbol));
+  const shared = new Map<string, number>();
+  for (const market of pending) shared.set(market.symbol, (shared.get(market.symbol) ?? 0) + 1);
+  const taken = new Set(pending.map((market) => market.symbol));
+  const out: SymbolMeta[] = pending.map((market) => {
+    let symbol = market.symbol;
+    if ((shared.get(market.symbol) ?? 0) > 1 && market.type === 'spot' && !symbol.includes(':')) {
+      const suffixed = `${symbol}:spot`;
+      if (!taken.has(suffixed)) {
+        symbol = suffixed;
+        taken.add(suffixed);
+      }
+    }
+    return {
+      symbol,
+      base: market.base,
+      quote: market.quote,
+      pricePrecision: market.pricePrecision,
+      volumePrecision: market.volumePrecision,
+      market: 'crypto' as const,
+      name: marketName(market.base, market.quote, market.type),
+      exchange: venue,
+    };
+  });
+  return out.sort((a, b) => a.symbol.localeCompare(b.symbol) || (a.name ?? '').localeCompare(b.name ?? ''));
 }
 
 const compact = (symbol: string) => symbol.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -312,7 +420,7 @@ export interface CcxtSourceOptions {
   note?: string;
 }
 
-const DEFAULT_NOTE = 'Perpetual swaps via a CCXT HTTP API. Older history loads as you scroll, and the latest bars refresh every few seconds.';
+const DEFAULT_NOTE = 'Spot and perpetual markets via a CCXT HTTP API. Older history loads as you scroll, and the latest bars refresh every few seconds.';
 
 export class CcxtSource implements DataSource {
   readonly id: string;
@@ -333,10 +441,12 @@ export class CcxtSource implements DataSource {
 
   constructor(options: CcxtSourceOptions = {}) {
     const id = options.id ?? 'ccxt';
+    const exchange = canonicalCcxtExchangeId(options.exchange ?? DEFAULT_CCXT_EXCHANGE);
+    if (!exchange) throw new Error('Invalid CCXT exchange id');
     this.id = id;
-    this.name = options.name ?? (isCcxtSourceId(id) ? VENUE_NAMES[id] : 'CCXT');
-    this.exchange = (options.exchange ?? DEFAULT_CCXT_EXCHANGE).trim().toLowerCase();
-    this.note = options.note ?? (id === 'ccxt' ? 'Blofin perpetuals. A link can set source=ccxt and exchange=mexc or exchange=hyperliquid.' : DEFAULT_NOTE);
+    this.name = options.name ?? (isCcxtSourceId(id) ? VENUE_NAMES[id] : ccxtExchangeLabel(exchange));
+    this.exchange = exchange;
+    this.note = options.note ?? (id === 'ccxt' ? 'Blofin by default. A link can set source=ccxt and exchange to mexc, hyperliquid, kucoin, or any other CCXT exchange id.' : DEFAULT_NOTE);
     this.fetchFn = options.fetch ?? ((input, init) => fetch(input, init));
     this.fixedBase = options.apiBase ? normalizeCcxtBase(options.apiBase) : null;
     this.pollMs = options.pollMs ?? CCXT_POLL_MS;
@@ -439,6 +549,21 @@ export interface CcxtSourcesOptions {
   apiBase?: string;
   now?: () => number;
   pollMs?: number;
+}
+
+const dynamicSources = new Map<string, CcxtSource>();
+
+/** One cached source per `ccxt:<exchange>` id. Built-in ids are the registered sources, not these. */
+export function dynamicCcxtSource(exchange: string): CcxtSource | undefined {
+  const id = canonicalCcxtExchangeId(exchange);
+  if (!id || id === 'ccxt' || (CCXT_EXCHANGES as readonly string[]).includes(id)) return undefined;
+  const sourceId = `ccxt:${id}`;
+  let source = dynamicSources.get(sourceId);
+  if (!source) {
+    source = new CcxtSource({ id: sourceId, exchange: id });
+    dynamicSources.set(sourceId, source);
+  }
+  return source;
 }
 
 /** Blofin, MEXC, Hyperliquid, and the generic CCXT source (Blofin). */

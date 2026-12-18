@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CcxtSource,
   ccxtApiBase,
+  ccxtExchangeLabel,
   ccxtTimeframe,
   classifyCcxt,
   createCcxtSources,
+  dynamicCcxtSource,
   isCcxtExchangeId,
+  matchCcxtSymbol,
   mergeCcxtTicker,
   normalizeCcxtBase,
   normalizeCcxtSymbol,
@@ -16,6 +19,7 @@ import {
   resolveCcxtSourceParam,
 } from '../src/data/ccxt';
 import { RateLimitError } from '../src/data/http';
+import { findSource, getSource } from '../src/data/sources';
 import { decodeShareHash, encodeShared, toWire } from '../src/share/codec';
 import { fakeFetch } from './helpers';
 
@@ -47,12 +51,41 @@ describe('CCXT HTTP parsing', () => {
     });
     expect(parseCcxtExchanges({ exchanges: ['mexc'], default: 'nope' }).defaultExchange).toBe('mexc');
     expect(isCcxtExchangeId('blofin')).toBe(true);
-    expect(isCcxtExchangeId('binance')).toBe(false);
+    expect(isCcxtExchangeId('KUCOIN')).toBe(true);
+    expect(isCcxtExchangeId('bad id')).toBe(false);
+    expect(isCcxtExchangeId('../kucoin')).toBe(false);
   });
 
-  it('keeps active swap markets and reads a tick size', () => {
-    expect(parseCcxtMarkets(MARKETS, 'Blofin').map((s) => s.symbol)).toEqual(['BTC-USDT', 'SOL-USDT']);
+  it('keeps active spot and swap markets and reads a tick size', () => {
+    expect(parseCcxtMarkets(MARKETS, 'Blofin').map((s) => [s.symbol, s.name])).toEqual([
+      ['BTC-USDT', 'BTC/USDT perpetual'],
+      ['ETH-USDT', 'ETH/USDT spot'],
+      ['SOL-USDT', 'SOL/USDT perpetual'],
+    ]);
     expect(parseCcxtMarkets(MARKETS, 'Blofin')[0]).toMatchObject({ base: 'BTC', quote: 'USDT', pricePrecision: 1, volumePrecision: 3, market: 'crypto', exchange: 'Blofin' });
+  });
+
+  it('keeps distinct spot and swap symbols, and suffixes a spot that shares the swap symbol', () => {
+    const parsed = parseCcxtMarkets(
+      {
+        markets: [
+          { symbol: 'BTC-USDT', base: 'BTC', quote: 'USDT', type: 'swap', active: true },
+          { symbol: 'BTC-USDT', base: 'BTC', quote: 'USDT', type: 'spot', active: true },
+          { symbol: 'ETH/USDT', base: 'ETH', quote: 'USDT', type: 'spot', active: true },
+          { symbol: 'ETH/USDT:USDT', base: 'ETH', quote: 'USDT', type: 'swap', active: true },
+          { symbol: 'DOGE-USDT', base: 'DOGE', quote: 'USDT', type: 'future', active: true },
+        ],
+      },
+      'KuCoin',
+    );
+    expect(parsed.map((s) => [s.symbol, s.name])).toEqual([
+      ['BTC-USDT', 'BTC/USDT perpetual'],
+      ['BTC-USDT:spot', 'BTC/USDT spot'],
+      ['ETH/USDT', 'ETH/USDT spot'],
+      ['ETH/USDT:USDT', 'ETH/USDT perpetual'],
+    ]);
+    expect(matchCcxtSymbol(parsed, 'BTCUSDT')?.symbol).toBe('BTC-USDT');
+    expect(matchCcxtSymbol(parsed, 'BTC-USDT:spot')?.name).toBe('BTC/USDT spot');
   });
 
   it('sorts candles, drops duplicate timestamps and reads a ticker', () => {
@@ -72,7 +105,18 @@ describe('CCXT HTTP parsing', () => {
     expect(resolveCcxtSourceParam('ccxt', 'BLOFIN')).toEqual({ id: 'blofin' });
     expect(resolveCcxtSourceParam('CCXT', 'mexc')).toEqual({ id: 'mexc' });
     expect(resolveCcxtSourceParam('hyperliquid', 'mexc')).toEqual({ id: 'hyperliquid' });
-    expect(resolveCcxtSourceParam('ccxt', 'nope')).toEqual({ error: expect.stringMatching(/not one of blofin, mexc, hyperliquid/) });
+    expect(resolveCcxtSourceParam('ccxt', 'kucoin')).toEqual({ id: 'ccxt:kucoin' });
+    expect(resolveCcxtSourceParam('ccxt', 'GATEIO')).toEqual({ id: 'ccxt:gateio' });
+    expect(resolveCcxtSourceParam('ccxt', 'binance-us')).toEqual({ id: 'ccxt:binance-us' });
+    expect(resolveCcxtSourceParam('ccxt', 'bad id')).toEqual({ error: expect.stringMatching(/not a valid exchange id/) });
+    expect(resolveCcxtSourceParam('ccxt', '../kucoin')).toEqual({ error: expect.stringMatching(/not a valid exchange id/) });
+    expect(ccxtExchangeLabel('kucoin')).toBe('KuCoin');
+    expect(ccxtExchangeLabel('gateio')).toBe('Gate.io');
+    expect(ccxtExchangeLabel('woo')).toBe('WOO');
+    expect(getSource('ccxt:kucoin').name).toBe('KuCoin');
+    expect(getSource('ccxt:kucoin')).toBe(dynamicCcxtSource('kucoin'));
+    expect(findSource('ccxt:mexc')?.id).toBe('mexc');
+    expect(getSource('nope').id).toBe('binance');
     expect(normalizeCcxtSymbol('btc/usdt')).toBe('BTC-USDT');
     expect(normalizeCcxtSymbol('BTCUSDT')).toBe('BTC-USDT');
     expect(normalizeCcxtSymbol('BTC-USDC:USDC')).toBe('BTC-USDC:USDC');
@@ -109,10 +153,10 @@ describe('CCXT HTTP parsing', () => {
 });
 
 describe('CcxtSource', () => {
-  it('loads swap markets once, then finds a symbol with or without separators', async () => {
+  it('loads spot and swap markets once, then finds a symbol with or without separators', async () => {
     const { fetch, calls } = fakeFetch(() => ({ body: MARKETS }));
     const source = new CcxtSource({ fetch, apiBase: 'https://ccxt.test', id: 'blofin', name: 'Blofin', exchange: 'blofin' });
-    expect((await source.listSymbols()).map((s) => s.symbol)).toEqual(['BTC-USDT', 'SOL-USDT']);
+    expect((await source.listSymbols()).map((s) => s.symbol)).toEqual(['BTC-USDT', 'ETH-USDT', 'SOL-USDT']);
     expect(await source.getSymbol('btcusdt')).toMatchObject({ symbol: 'BTC-USDT', pricePrecision: 1 });
     expect(await source.getSymbol('NOPE')).toBeNull();
     await source.listSymbols();
@@ -151,6 +195,9 @@ describe('CcxtSource', () => {
     await sources[3].fetchTicker('BTC-USDT');
     expect(calls[1].pathname).toBe('/ticker');
     expect(calls[1].searchParams.get('exchange')).toBe('blofin');
+    await new CcxtSource({ fetch, apiBase: 'https://ccxt.test', id: 'ccxt:kucoin', exchange: 'kucoin' }).fetchCandles('BTC-USDT', '5m', { limit: 1 });
+    expect(calls[2].searchParams.get('exchange')).toBe('kucoin');
+    expect(() => new CcxtSource({ exchange: '../kucoin' })).toThrow(/Invalid CCXT exchange id/);
   });
 
   it('reads ccxtApi from the page when the source has no fixed base', async () => {
@@ -228,5 +275,8 @@ describe('CcxtSource', () => {
     const decoded = await decodeShareHash(`#s=${payload}`);
     expect(decoded.chart).toMatchObject(chart);
     expect(decoded.notes).toEqual([]);
+    const kucoin = await encodeShared({ source: 'ccxt:kucoin', symbol: 'BTC-USDT', timeframe: '5m' }, false);
+    expect((await decodeShareHash(`#s=${kucoin}`)).chart.source).toBe('ccxt:kucoin');
+    await expect(decodeShareHash(`#s=${await encodeShared({ source: 'ccxt:bad id', symbol: 'BTC-USDT', timeframe: '5m' }, false)}`)).rejects.toThrow(/unknown data source/);
   });
 });

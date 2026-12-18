@@ -11,7 +11,7 @@ import { ensureNotificationPermission, playAlertSound, showSystemNotification, u
 import { createAlertsPanel } from '../alerts/panel';
 import { scriptCondition } from '../alerts/scriptCheck';
 import { APP } from '../config';
-import { SOURCES, getSource, loadSymbols } from '../data/sources';
+import { SOURCES, findSource, getSource, loadSymbols } from '../data/sources';
 import { TIMEFRAMES, type TimeframeId } from '../data/timeframes';
 import type { Candle, SymbolMeta } from '../data/types';
 import { LayoutManager } from '../layout/manager';
@@ -384,6 +384,7 @@ export function createFeatures(deps: FeatureDeps): Features {
       const env: HostEnv = {
         pane: (index) => layout.pane(index) as PaneLike | null,
         sources: () => SOURCES.map((s) => s.id),
+        hasSource: (id) => findSource(id) !== undefined,
         symbols: (source) => loadSymbols(getSource(source), deps.storage),
         searchSymbols: async (source, query) => (await getSource(source).search?.(query)) ?? [],
         fetchCandles: (source, symbol, timeframe, options) => getSource(source).fetchCandles(symbol, timeframe, options),

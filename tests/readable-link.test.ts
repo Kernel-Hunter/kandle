@@ -30,6 +30,7 @@ describe('readable chart links', () => {
     expect(parseReadableLink('?symbol=ETH-USDT&source=ccxt').chart).toMatchObject({ source: 'blofin', symbol: 'ETH-USDT', timeframe: '1h' });
     expect(parseReadableLink('?symbol=ETH-USDT&source=ccxt&exchange=blofin').chart.source).toBe('blofin');
     expect(parseReadableLink('?symbol=ETH-USDT&source=CCXT&exchange=MEXC').chart.source).toBe('mexc');
+    expect(parseReadableLink('?symbol=BTC/USDT&source=ccxt&exchange=kucoin&tf=5m').chart).toMatchObject({ source: 'ccxt:kucoin', symbol: 'BTC-USDT', timeframe: '5m' });
   });
 
   it('accepts timeframes in any case', () => {
@@ -62,7 +63,8 @@ describe('readable chart links', () => {
   it('refuses bad values with a message', () => {
     expect(() => parseReadableLink('?symbol=BTCUSDT&tf=3m')).toThrow(ShareError);
     expect(() => parseReadableLink('?symbol=BTCUSDT&source=nowhere')).toThrow(/data source/);
-    expect(() => parseReadableLink('?symbol=BTC-USDT&source=ccxt&exchange=nope')).toThrow(/CCXT exchange/);
+    expect(() => parseReadableLink('?symbol=BTC-USDT&source=ccxt&exchange=bad id')).toThrow(/valid exchange id/);
+    expect(() => parseReadableLink('?symbol=BTC-USDT&source=ccxt&exchange=../kucoin')).toThrow(/valid exchange id/);
     expect(() => parseReadableLink('?symbol=a b%3Cscript%3E')).toThrow(ShareError);
     expect(() => parseReadableLink('?symbol=BTCUSDT&ind=EMA:abc')).toThrow(ShareError);
     expect(() => parseReadableLink('?symbol=BTCUSDT&type=pie')).toThrow(ShareError);
