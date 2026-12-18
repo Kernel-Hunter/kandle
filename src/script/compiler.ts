@@ -337,6 +337,8 @@ export class Compiler {
   /** First use of a strategy.* function or variable, checked once the whole script is compiled. */
   private strategyUse: { name: string; span: Span } | null = null;
   private readonly functions = new Map<string, UserFunction>();
+  /** Expressions that stand in for a value already computed (the receiver of a method call). */
+  private readonly stand = new Map<Expr, Fn>();
   private mutatesState = false;
   private fc: FnCtx = { kinds: [], history: [], stateCount: 0, global: true };
   private readonly globalCtx = this.fc;
@@ -602,6 +604,8 @@ export class Compiler {
   // ------------------------------------------------------------------ expressions
 
   private expr(e: Expr): Fn {
+    const stood = this.stand.get(e);
+    if (stood) return stood;
     switch (e.kind) {
       case 'num': {
         const v = e.value;
@@ -1095,44 +1099,50 @@ export class Compiler {
   private methodCall(object: Expr, method: string, args: Arg[], span: Span): Fn {
     const user = this.functions.get(method);
     if (user?.isMethod) return this.userCall(user, args, span, object);
-    const arrayFn = FUNCTIONS.get(`array.${method}`);
-    const strFn = FUNCTIONS.get(`str.${method}`);
     // label.set_text(l, "x") can be written l.set_text("x"); likewise line.set_color(l, c) is
     // l.set_color(c) and box.set_bgcolor(b, c) is b.set_bgcolor(c). Names more than one kind has
     // (set_xloc, set_extend, copy, delete) go to whichever object the receiver turns out to be.
-    const drawn = !arrayFn && !strFn ? DRAWING_KINDS.map((d) => ({ ...d, def: FUNCTIONS.get(`${d.ns}.${method}`) })).filter((d) => d.def) : [];
-    if (drawn.length > 0) {
-      const kind = drawn.map((d) => `${d.ns}.${method}`).join(' or ');
-      if (this.security) throw new ScriptError(`'${kind}' cannot be used inside request.security`, span);
-      const withObject: Arg[] = [{ name: null, value: object, span: object.span }, ...args];
-      if (drawn.length === 1) return this.builtinCall(kind, drawn[0].def!, withObject, span);
-      // A name whose arguments fit only some of the kinds (set_xloc) goes to those.
-      const fits: Array<{ cls: abstract new (...a: never[]) => unknown; fn: Fn }> = [];
-      let firstError: ScriptError | null = null;
-      for (const d of drawn) {
-        try {
-          fits.push({ cls: d.cls, fn: this.builtinCall(`${d.ns}.${method}`, d.def!, withObject, span) });
-        } catch (err) {
-          if (!(err instanceof ScriptError)) throw err;
-          firstError ??= err;
-        }
-      }
-      if (fits.length === 0) throw firstError!;
-      if (fits.length === 1) return fits[0].fn;
-      const holder = this.expr(object);
-      return (f) => {
-        const v = holder(f);
-        return (fits.find((x) => v instanceof x.cls) ?? fits[0]).fn(f);
-      };
+    type Kind = { name: string; def: BuiltinFunction; test: (v: unknown) => boolean };
+    const kinds: Kind[] = [];
+    const arrayFn = FUNCTIONS.get(`array.${method}`);
+    if (arrayFn) kinds.push({ name: `array.${method}`, def: arrayFn, test: (v) => v instanceof ScriptArray });
+    const drawn: Kind[] = [];
+    for (const d of DRAWING_KINDS) {
+      const def = FUNCTIONS.get(`${d.ns}.${method}`);
+      if (def) drawn.push({ name: `${d.ns}.${method}`, def, test: (v) => v instanceof d.cls });
     }
-    if (!arrayFn && !strFn) throw new ScriptError(`Unknown method '${method}'`, span);
-    const withReceiver: Arg[] = [{ name: null, value: object, span: object.span }, ...args];
-    const viaArray = arrayFn ? this.builtinCall(`array.${method}`, arrayFn, withReceiver, span) : null;
-    const viaStr = strFn ? this.builtinCall(`str.${method}`, strFn, withReceiver, span) : null;
-    if (viaArray && !viaStr) return viaArray;
-    if (viaStr && !viaArray) return viaStr;
-    const recv = this.expr(object);
-    return (f) => (recv(f) instanceof ScriptArray ? viaArray!(f) : viaStr!(f));
+    kinds.push(...drawn);
+    const strFn = FUNCTIONS.get(`str.${method}`);
+    if (strFn) kinds.push({ name: `str.${method}`, def: strFn, test: (v) => typeof v === 'string' });
+    if (kinds.length === 0) throw new ScriptError(`Unknown method '${method}'`, span);
+    if (this.security && drawn.length > 0) throw new ScriptError(`'${drawn.map((k) => k.name).join(' or ')}' cannot be used inside request.security`, span);
+    if (kinds.length === 1) return this.builtinCall(kinds[0].name, kinds[0].def, [{ name: null, value: object, span: object.span }, ...args], span);
+
+    // The receiver is evaluated once, then handed to whichever kind it fits. Every kind is compiled
+    // against a stand-in for the receiver that reads the value kept here.
+    const holder = this.expr(object);
+    let current: unknown;
+    const standIn: Expr = { ...object };
+    this.stand.set(standIn, () => current);
+    const withObject: Arg[] = [{ name: null, value: standIn, span: object.span }, ...args];
+    // A name whose arguments fit only some of the kinds (set_xloc) goes to those.
+    const fits: Array<{ test: (v: unknown) => boolean; fn: Fn; name: string }> = [];
+    let firstError: ScriptError | null = null;
+    for (const k of kinds) {
+      try {
+        fits.push({ test: k.test, fn: this.builtinCall(k.name, k.def, withObject, span), name: k.name });
+      } catch (err) {
+        if (!(err instanceof ScriptError)) throw err;
+        firstError ??= err;
+      }
+    }
+    if (fits.length === 0) throw firstError!;
+    // A receiver that is none of them (na) gets a string, else a drawing, function: it does nothing.
+    const fallback = fits.find((x) => x.name.startsWith('str.')) ?? fits.find((x) => !x.name.startsWith('array.')) ?? fits[0];
+    return (f) => {
+      current = holder(f);
+      return (fits.find((x) => x.test(current)) ?? fallback).fn(f);
+    };
   }
 
   // ------------------------------------------------------------------ request.security

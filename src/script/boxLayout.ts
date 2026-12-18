@@ -34,11 +34,13 @@ export function autoTextPx(boxHeight: number): number {
 /**
  * Splits text into the lines to draw. A new line in the text always starts one. With `wrap` a
  * line that is wider than `maxWidth` breaks at spaces, and a word that is wider on its own breaks
- * inside the word. `measure` gives the width of a string in pixels.
+ * inside the word. `measure` gives the width of a string in pixels. At most `maxLines` lines are
+ * returned, so a narrow box with a long text cannot cost more than it can show.
  */
-export function wrapLines(text: string, maxWidth: number, measure: (s: string) => number, wrap: boolean): string[] {
+export function wrapLines(text: string, maxWidth: number, measure: (s: string) => number, wrap: boolean, maxLines = Infinity): string[] {
   const out: string[] = [];
   for (const raw of text.split('\n')) {
+    if (out.length >= maxLines) break;
     if (!wrap || measure(raw) <= maxWidth) {
       out.push(raw);
       continue;
@@ -51,18 +53,25 @@ export function wrapLines(text: string, maxWidth: number, measure: (s: string) =
         continue;
       }
       if (line !== '') out.push(line);
+      if (out.length >= maxLines) return out;
       line = word;
-      // A single word wider than the box breaks inside the word.
+      // A single word wider than the box breaks inside the word, at the longest part that fits.
       while (line.length > 1 && measure(line) > maxWidth) {
-        let cut = line.length - 1;
-        while (cut > 1 && measure(line.slice(0, cut)) > maxWidth) cut--;
-        out.push(line.slice(0, cut));
-        line = line.slice(cut);
+        let lo = 1;
+        let hi = line.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (measure(line.slice(0, mid)) <= maxWidth) lo = mid;
+          else hi = mid - 1;
+        }
+        out.push(line.slice(0, lo));
+        if (out.length >= maxLines) return out;
+        line = line.slice(lo);
       }
     }
     out.push(line);
   }
-  return out;
+  return out.slice(0, maxLines);
 }
 
 /** The anchor for the text block inside a box: x for the given canvas textAlign, and the top of the block. */

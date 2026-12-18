@@ -604,7 +604,9 @@ function drawBoxes(v: View, engine: ScriptEngine): void {
     const pad = Math.max(3, Math.round(px * 0.4));
     const lineHeight = Math.round(px * 1.25);
     ctx.font = `${px}px sans-serif`;
-    const lines = wrapLines(box.text, shown.w - 2 * pad, (t) => ctx.measureText(t).width, box.textWrap === 'auto');
+    // A box too narrow for a letter shows no text, and no more lines are laid out than the box can show.
+    if (shown.w - 2 * pad < px * 0.6) continue;
+    const lines = wrapLines(box.text, shown.w - 2 * pad, (t) => ctx.measureText(t).width, box.textWrap === 'auto', Math.max(1, Math.floor(shown.h / lineHeight) + 1));
     const textH = lines.length * lineHeight;
     const at2 = boxTextOrigin(shown, box.textHalign, box.textValign, textH, pad);
     ctx.save();

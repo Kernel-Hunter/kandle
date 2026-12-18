@@ -185,9 +185,15 @@ describe('changing and deleting boxes', () => {
     expect(e.outputs.boxes.map((b) => b.text)).toEqual(['a', 'b']);
   });
 
-  it('copies a line and a box side by side', () => {
-    const e = run(HEAD + 'var l = line.new(0, 1, 2, 3)\nvar c = line.copy(l)\nvar b = box.new(0, 3, 2, 1)\nvar d = box.copy(b)', CANDLES.slice(0, 3));
-    expect([e.outputs.lines.length, e.outputs.boxes.length]).toEqual([2, 2]);
+  it('copies a line and a box with method syntax and with the function form', () => {
+    const e = run(HEAD + 'var l = line.new(0, 1, 2, 3)\nvar c = l.copy()\nvar b = box.new(0, 3, 2, 1)\nvar d = b.copy()\nvar e2 = box.copy(b)\nvar arr = array.new_int(0)\narr.push(1)\nvar arr2 = arr.copy()\nplot(arr2.size(), "n")', CANDLES.slice(0, 3));
+    expect([e.outputs.lines.length, e.outputs.boxes.length]).toEqual([2, 3]);
+    expect(e.outputs.plots[0].values[2]).toBe(1);
+  });
+
+  it('evaluates the receiver of a shared method name once', () => {
+    const e = run(HEAD + 'make() =>\n    box.new(bar_index, 3, bar_index + 1, 1)\nif bar_index < 3\n    make().delete()', CANDLES.slice(0, 5));
+    expect(e.outputs.boxes).toHaveLength(0);
   });
 
   it('does nothing for na boxes', () => {
@@ -314,6 +320,29 @@ describe('box geometry', () => {
     expect(wrapLines('aaa bbb ccc', 70, measure, false)).toEqual(['aaa bbb ccc']);
     expect(wrapLines('one\ntwo', 500, measure, true)).toEqual(['one', 'two']);
     expect(wrapLines('abcdefghij', 40, measure, true)).toEqual(['abcd', 'efgh', 'ij']);
+  });
+
+  it('stops laying out text at the line cap and stays cheap for a box narrower than a letter', () => {
+    let calls = 0;
+    const measure = (s: string): number => {
+      calls++;
+      return s.length * 10;
+    };
+    const word = 'x'.repeat(500);
+    expect(wrapLines(word, -4, measure, true, 5)).toHaveLength(5);
+    expect(wrapLines(word, 5, measure, true, 5)).toHaveLength(5);
+    expect(wrapLines(word + ' ' + word, 40, measure, true, 3)).toEqual(['xxxx', 'xxxx', 'xxxx']);
+    expect(calls).toBeLessThan(150);
+  });
+
+  it('finds the cut inside a long word with a handful of measurements', () => {
+    let calls = 0;
+    const measure = (s: string): number => {
+      calls++;
+      return s.length * 10;
+    };
+    expect(wrapLines('y'.repeat(500), 2000, measure, true)).toEqual(['y'.repeat(200), 'y'.repeat(200), 'y'.repeat(100)]);
+    expect(calls).toBeLessThan(60);
   });
 
   it('places the text by its alignment inside the box', () => {
