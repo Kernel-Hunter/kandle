@@ -117,7 +117,7 @@ Frag nach Levels, und der Agent zeichnet sie in deinen Chart: hier das 120-Bar-H
 - Live-Kryptokerzen aus den öffentlichen Marktdaten von Binance, Coinbase, Bybit, OKX und Kraken, ohne Key. Die Historie lädt über REST, Updates kommen über Websockets.
 - US-amerikanische und globale Aktien, ETFs und Forex von Twelve Data, Alpaca oder Polygon mit deinem eigenen kostenlosen API-Key. Siehe [Datenquellen](#datenquellen).
 - Deine eigenen OHLCV-Daten aus einer CSV-Datei, die in deinem Browser bleiben. Siehe [CSV-Import](#csv-import).
-- Zeitrahmen: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Scrolle nach links, um ältere Historie zu laden.
+- Zeitrahmen: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Scrolle nach links, um ältere Historie zu laden.
 - Chart-Typen: Kerzen, hohle Kerzen, Bars (OHLC), Linie, Fläche und Heikin Ashi, mit normaler, logarithmischer oder prozentualer Preisskala. Jeder Chart in einem Layout behält seine eigene. Heikin Ashi ändert nur, wie Bars gezeichnet werden: Indikatoren, Skripte, Backtests, Alerts und die Agent-Tools nutzen weiter die echten Preise, und die Legende zeigt die Heikin-Ashi-Werte in einer eigenen Zeile.
 - 36 Indikatoren, beliebig viele gleichzeitig im Chart: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator und mehr. Jeder Parameter lässt sich bearbeiten.
 - Ichimoku Cloud mit der Wolke, die über die letzte Kerze hinausgezeichnet wird, und ein Volume Profile der sichtbaren Bars, das den Point of Control und die Value Area markiert. Das Profil aktualisiert sich beim Scrollen und Zoomen.

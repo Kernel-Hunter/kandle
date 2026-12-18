@@ -127,7 +127,7 @@ Peça níveis e o agente os desenha no seu gráfico: aqui, a máxima de 120 barr
 - Candles de cripto ao vivo da Binance, Coinbase, Bybit, OKX e Kraken, a partir de dados de mercado públicos, sem chave. O histórico carrega por REST e as atualizações chegam por websockets.
 - Ações, ETFs e forex dos EUA e globais pela Twelve Data, Alpaca ou Polygon, com sua própria chave de API gratuita. Veja [Fontes de dados](#fontes-de-dados).
 - Seus próprios dados OHLCV de um arquivo CSV, mantidos no seu navegador. Veja [Importação de CSV](#importação-de-csv).
-- Timeframes: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Role para a esquerda para carregar histórico mais antigo.
+- Timeframes: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Role para a esquerda para carregar histórico mais antigo.
 - Tipos de gráfico: candles, candles vazados, barras (OHLC), linha, área e Heikin Ashi, com escala de preço normal, logarítmica ou percentual. Cada gráfico de um layout mantém a sua. O Heikin Ashi só muda a forma de desenhar as barras: indicadores, scripts, backtests, alertas e as ferramentas do agente continuam usando os preços reais, e a legenda mostra os valores do Heikin Ashi em uma linha própria.
 - 36 indicadores, com quantos você quiser no gráfico: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator e outros. Todos os parâmetros podem ser editados.
 - Ichimoku Cloud com a nuvem desenhada à frente do último candle, e um perfil de volume das barras na tela que marca o ponto de controle e a área de valor. O perfil se atualiza ao rolar e dar zoom.

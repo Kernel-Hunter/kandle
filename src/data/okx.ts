@@ -9,6 +9,7 @@ const BARS: Record<TimeframeId, string> = {
   '1m': '1m',
   '5m': '5m',
   '15m': '15m',
+  '30m': '30m',
   '1h': '1H',
   '4h': '4H',
   // The "utc" variants start days and weeks at 00:00 UTC like the other sources.
@@ -100,7 +101,7 @@ export interface OkxOptions {
 export class OkxSource implements DataSource {
   readonly id = 'okx';
   readonly name = 'OKX';
-  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
+  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'];
   readonly markets = ['crypto'] as const;
   readonly freshness = 'live' as const;
 

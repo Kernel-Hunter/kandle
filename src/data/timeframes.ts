@@ -1,6 +1,6 @@
 import type { Candle } from './types';
 
-export type TimeframeId = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
+export type TimeframeId = '1m' | '5m' | '15m' | '30m' | '1h' | '4h' | '1D' | '1W';
 
 export interface Timeframe {
   id: TimeframeId;
@@ -17,6 +17,7 @@ export const TIMEFRAMES: readonly Timeframe[] = [
   { id: '1m', label: '1m', ms: MINUTE, period: { type: 'minute', span: 1 } },
   { id: '5m', label: '5m', ms: 5 * MINUTE, period: { type: 'minute', span: 5 } },
   { id: '15m', label: '15m', ms: 15 * MINUTE, period: { type: 'minute', span: 15 } },
+  { id: '30m', label: '30m', ms: 30 * MINUTE, period: { type: 'minute', span: 30 } },
   { id: '1h', label: '1H', ms: HOUR, period: { type: 'hour', span: 1 } },
   { id: '4h', label: '4H', ms: 4 * HOUR, period: { type: 'hour', span: 4 } },
   { id: '1D', label: '1D', ms: DAY, period: { type: 'day', span: 1 } },

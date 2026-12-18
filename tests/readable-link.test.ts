@@ -27,6 +27,7 @@ describe('readable chart links', () => {
     expect(parseReadableLink('?symbol=BTCUSDT&tf=1d').chart.timeframe).toBe('1D');
     expect(parseReadableLink('?symbol=BTCUSDT&tf=1w').chart.timeframe).toBe('1W');
     expect(parseReadableLink('?symbol=BTCUSDT&tf=15M').chart.timeframe).toBe('15m');
+    expect(parseReadableLink('?symbol=BTCUSDT&tf=30m').chart.timeframe).toBe('30m');
   });
 
   it('reads indicators with and without parameters', () => {

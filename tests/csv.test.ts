@@ -118,7 +118,7 @@ describe('CSV parsing', () => {
     expect(() => parseCsv('date,open,high,close\n2024-01-01,1,2,1')).toThrow('The header has no low column. Columns found: date, open, high, close.');
     expect(() => parseCsv('date,open,high,low,close\nx,1,2,0,1')).toThrow('No row has a readable time and prices.');
     expect(() => parseCsv('date,open,high,low,close\n2024-01-01,1,2,0,1\n2024-01-04,1,2,0,1\n2024-01-07,1,2,0,1')).toThrow(
-      'Bars are 3 days apart, which does not fit the 1m, 5m, 15m, 1H, 4H, 1D or 1W timeframes.',
+      'Bars are 3 days apart, which does not fit the 1m, 5m, 15m, 30m, 1H, 4H, 1D or 1W timeframes.',
     );
   });
 });
@@ -128,7 +128,8 @@ describe('CSV timeframe detection', () => {
     expect(medianSpacing([0, 60_000, 120_000, 600_000, 660_000])).toBe(60_000);
     expect(detectTimeframe(DAY)).toEqual({ timeframe: '1D', resampled: false });
     expect(detectTimeframe(7 * DAY)).toEqual({ timeframe: '1W', resampled: false });
-    expect(detectTimeframe(30 * 60_000)).toEqual({ timeframe: '1h', resampled: true });
+    expect(detectTimeframe(30 * 60_000)).toEqual({ timeframe: '30m', resampled: false });
+    expect(detectTimeframe(10 * 60_000)).toEqual({ timeframe: '30m', resampled: true });
     expect(detectTimeframe(2 * 3_600_000)).toEqual({ timeframe: '4h', resampled: true });
     expect(detectTimeframe(30 * 1000)).toEqual({ timeframe: '1m', resampled: true });
     expect(detectTimeframe(3 * DAY)).toBeNull();
@@ -140,13 +141,13 @@ describe('CSV timeframe detection', () => {
   });
 
   it('combines bars that fit no timeframe into the next one up', () => {
-    const rows = Array.from({ length: 4 }, (_, i) => `${new Date(D0 + i * 1_800_000).toISOString()},${i + 1},${i + 2},${i},${i + 1.5},10`);
+    const rows = Array.from({ length: 4 }, (_, i) => `${new Date(D0 + i * 1_200_000).toISOString()},${i + 1},${i + 2},${i},${i + 1.5},10`);
     const r = parseCsv(['time,open,high,low,close,volume', ...rows].join('\n'));
     expect(r.resampled).toBe(true);
     expect(r.timeframe).toBe('1h');
     expect(r.candles).toEqual([
-      { time: D0, open: 1, high: 3, low: 0, close: 2.5, volume: 20 },
-      { time: D0 + 3_600_000, open: 3, high: 5, low: 2, close: 4.5, volume: 20 },
+      { time: D0, open: 1, high: 4, low: 0, close: 3.5, volume: 30 },
+      { time: D0 + 3_600_000, open: 4, high: 5, low: 3, close: 4.5, volume: 10 },
     ]);
   });
 });
@@ -267,7 +268,7 @@ describe('CSV storage and source', () => {
     const source = new CsvSource(() => store);
     expect(await source.listSymbols()).toEqual([{ symbol: 'DATA', base: 'Data', quote: '', name: 'Data', pricePrecision: 2, volumePrecision: 0 }]);
     expect(source.timeframesFor('DATA')).toEqual(['1D', '1W']);
-    expect(datasetTimeframes({ timeframe: '15m' })).toEqual(['15m', '1h', '4h', '1D', '1W']);
+    expect(datasetTimeframes({ timeframe: '15m' })).toEqual(['15m', '30m', '1h', '4h', '1D', '1W']);
     const latest = await source.fetchCandles('DATA', '1D', { limit: 10 });
     expect(latest.map((c) => c.time)).toEqual(Array.from({ length: 10 }, (_, i) => D0 + (20 + i) * DAY));
     const older = await source.fetchCandles('DATA', '1D', { before: latest[0].time, limit: 100 });

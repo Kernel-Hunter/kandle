@@ -230,7 +230,7 @@ Keys stay in your browser and only go to that provider's API.
 - US and global stocks, ETFs and forex from Twelve Data, Alpaca or Polygon with your own free API key. See [Data sources](#data-sources).
 - Your own OHLCV data from a CSV file, kept in your browser. See [CSV import](#csv-import). Your own trades from a CSV file can be shown on top as arrows, see [Importing your trades](#importing-your-trades).
 - Symbol search for the chosen source, with Crypto, Stock, ETF, Forex, Index and CSV badges.
-- Timeframes: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Scroll left to load older history.
+- Timeframes: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Scroll left to load older history.
 - Drag the chart up or down to move it without changing the price scale. Double click the price axis to go back to the automatic range.
 - Chart types: candles, hollow candles, bars (OHLC), line, area and Heikin Ashi, with a normal, logarithmic or percent price scale. Each chart in a layout keeps its own. Heikin Ashi only changes how bars are drawn: indicators, scripts, backtests, alerts and the agent tools keep using the real prices, and the legend shows the Heikin Ashi values on their own line.
 - 36 indicators, with as many on the chart as you like: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator and more. Every parameter can be edited.
@@ -265,7 +265,7 @@ Keys stay in your browser and only go to that provider's API.
 | `/` or `Alt+I` | Indicators |
 | `Alt+S` | Script editor |
 | `Ctrl+Enter` or `Cmd+Enter` | Add or update the script on the chart (in the editor) |
-| `Alt+1` to `Alt+7` | Timeframes 1m to 1W |
+| `Alt+1` to `Alt+8` | Timeframes 1m to 1W |
 | `Alt+C` | Next chart type |
 | `Alt+T` | Trend line |
 | `Alt+R` | Ray |
@@ -336,7 +336,7 @@ Accepted files:
 - Times as ISO 8601 (`2024-03-05T14:30:00Z`, with a zone), `YYYY-MM-DD`, `YYYY-MM-DD HH:mm` or `YYYY-MM-DD HH:mm:ss` (read as UTC), or Unix time in seconds or milliseconds.
 - Rows are sorted by time. When two rows have the same time the later one is kept. Rows with an unreadable time or price, or a high below the low, are skipped and counted.
 
-The timeframe comes from the median gap between bars, so daily stock data without weekends is still 1D. Bars that fit no timeframe but divide one, such as 30-minute bars, are combined into the next one (1H). The chart can show a dataset in its own timeframe and longer ones, which are built from its bars; shorter timeframe buttons are disabled.
+The timeframe comes from the median gap between bars, so daily stock data without weekends is still 1D. Bars that fit no timeframe but divide one, such as 10-minute bars, are combined into the next one (30m). The chart can show a dataset in its own timeframe and longer ones, which are built from its bars; shorter timeframe buttons are disabled.
 
 Datasets are saved in this browser's IndexedDB (up to 2 million bars each and about 500 MB in total, so a year of 1-minute bars, around 525,000, fits), appear in symbol search under **CSV** with a CSV badge, come back when you reload, and can be deleted in the Data dialog. Datasets imported with 0.14 or older were kept in local storage and move to IndexedDB the first time they are opened. A browser without IndexedDB falls back to local storage, with the old limit of 2.5 MB per dataset and 4 MB in total. If the browser runs out of space, Kandle says so and keeps nothing half saved. Scripts, strategy backtests, `request.security` on higher timeframes, drawings, bar replay and multi-chart layouts work on them. The data never updates, so alerts on a CSV chart never fire. Agents can open a dataset with `set_symbol` and exchange `csv`.
 
@@ -527,7 +527,7 @@ plot(dailyEma, "Daily EMA", color.orange, 2, plot.style_stepline)
 <br>
 
 - `symbol` is `syminfo.tickerid` (or `syminfo.ticker`) for the chart's symbol, or a symbol on the same data source such as `"ETHUSDT"` while you chart BTCUSDT on Binance. A prefix such as `"BINANCE:ETHUSDT"` picks that data source when Kandle has it and is ignored otherwise.
-- `timeframe` is `"1"`, `"5"`, `"15"`, `"60"`, `"240"`, `"D"` or `"W"` (`"1D"`, `"1W"`, `"1h"` and `"4h"` also work), or `timeframe.period` or `""` for the chart's own.
+- `timeframe` is `"1"`, `"5"`, `"15"`, `"30"`, `"60"`, `"240"`, `"D"` or `"W"` (`"1D"`, `"1W"`, `"30m"`, `"1h"` and `"4h"` also work), or `timeframe.period` or `""` for the chart's own.
 - Symbol and timeframe must stay the same for the whole run, because Kandle loads the data before the script runs. They can be strings, inputs (`input.symbol`, `input.timeframe`, `input.string`), variables set once to one of these, or text joined from them such as `"BINANCE:" + sym`. Anything that can change from bar to bar, such as `close > open ? "ETHUSDT" : "SOLUSDT"`, gives the error "request.security needs constant symbol and timeframe". A script can request up to 5 different symbol and timeframe pairs; an input counts as one pair whatever it holds.
 - The expression runs on the requested bars with its own history, so `ta.ema(close, 20)` in a `"D"` request is a 20-day EMA. Variables, inputs and functions it uses are calculated again on the requested bars. Variables declared with `var`, variables changed with `:=`, function parameters and loop variables cannot be used in it. Tuples work: `[o, c] = request.security(syminfo.tickerid, "D", [open, close])`.
 
@@ -660,7 +660,7 @@ https://kernel-hunter.github.io/kandle/?symbol=ETHUSDT&source=binance&tf=4h&ind=
 |---|---|---|
 | `symbol` | Required. `ETHUSDT`, `ETH/USDT` and `ETH-USDT` all work | |
 | `source` | `binance`, `coinbase`, `bybit`, `okx` or `kraken` | `binance` |
-| `tf` | `1m`, `5m`, `15m`, `1h`, `4h`, `1d`, `1w` | `1h` |
+| `tf` | `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w` | `1h` |
 | `ind` | Comma list. `RSI` uses the default length, `EMA:20:50` sets lengths | none |
 | `type` | `candles`, `hollow_candles`, `bars`, `line`, `area`, `heikin_ashi` | your own |
 | `scale` | `normal`, `log`, `percent` | your own |

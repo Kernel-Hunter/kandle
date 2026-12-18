@@ -313,7 +313,8 @@ plotchar(tf == timeframe.period and sym == syminfo.tickerid, "same", "x")`);
     expect(validateInput(tf, '60')).toBe('60');
     expect(validateInput(tf, ' 1W ')).toBe('1W');
     expect(validateInput(tf, '')).toBe('');
-    expect(validateInput(tf, '30')).toBe('D');
+    expect(validateInput(tf, '30')).toBe('30');
+    expect(validateInput(tf, '45')).toBe('D');
     expect(validateInput(tf, 60)).toBe('D');
     expect(validateInput(sym, ' BINANCE:SOLUSDT ')).toBe('BINANCE:SOLUSDT');
     expect(validateInput(sym, 'EUR/USD')).toBe('EUR/USD');
@@ -331,6 +332,7 @@ plotchar(tf == timeframe.period and sym == syminfo.tickerid, "same", "x")`);
       ['1', '1m'],
       ['5', '5m'],
       ['15', '15m'],
+      ['30', '30m'],
       ['60', '1H'],
       ['240', '4H'],
       ['D', '1D'],
@@ -363,8 +365,8 @@ plotchar(tf == timeframe.period and sym == syminfo.tickerid, "same", "x")`);
       const r = compileScript(`indicator("t")\n${s}\nplot(close)`);
       return r.ok ? null : r.error.message;
     };
-    expect(error('tf = input.timeframe("30", "TF")')).toBe('Timeframe "30" is not available; use 1, 5, 15, 60, 240, D or W');
-    expect(error('tf = input.timeframe("D", "TF", options = ["D", "3D"])')).toBe('Timeframe "3D" is not available; use 1, 5, 15, 60, 240, D or W');
+    expect(error('tf = input.timeframe("45", "TF")')).toBe('Timeframe "45" is not available; use 1, 5, 15, 30, 60, 240, D or W');
+    expect(error('tf = input.timeframe("D", "TF", options = ["D", "3D"])')).toBe('Timeframe "3D" is not available; use 1, 5, 15, 30, 60, 240, D or W');
     expect(error('tf = input.timeframe(60, "TF")')).toBe('input.timeframe needs a timeframe string such as "60" or "D"');
     expect(error('s = input.symbol(1, "S")')).toBe('input.symbol needs a string');
     expect(error('s = input.symbol(str.tostring(close), "S")')).toBe('An input default must be a constant value');

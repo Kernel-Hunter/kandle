@@ -118,7 +118,7 @@ AI 助手根据要求在图表上画出价位：这里是 120 根 K 线的最高
 - 来自 Binance、Coinbase、Bybit、OKX 和 Kraken 公开行情接口的实时加密货币 K 线，无需密钥。历史数据通过 REST 加载，更新通过 websocket 推送。
 - 使用你自己的免费 API key，通过 Twelve Data、Alpaca 或 Polygon 查看美股及全球股票、ETF 和外汇。见[英文 README 的数据源部分](README.md#data-sources)。
 - 从 CSV 文件导入你自己的 OHLCV 数据，保存在你的浏览器中。见[导入 CSV](#导入-csv)。
-- 周期：1m、5m、15m、1H、4H、1D、1W。向左滚动可加载更早的历史数据。
+- 周期：1m、5m、15m、30m、1H、4H、1D、1W。向左滚动可加载更早的历史数据。
 - 图表类型：蜡烛图、空心蜡烛图、美国线（OHLC）、折线图、面积图和平均 K 线（Heikin Ashi），价格坐标可选普通、对数或百分比。布局中的每个图表各自保留设置。平均 K 线只改变画法，指标、脚本、回测、提醒和 AI 工具仍使用真实价格，图例会在单独一行显示平均 K 线的数值。
 - 36 个内置指标，数量不限，所有参数都可以修改：MA、EMA、SMA、WMA、HMA、布林带、唐奇安通道、VWAP、Supertrend、抛物线 SAR、一目均衡表、成交量分布、成交量、MACD、RSI、随机 RSI、KDJ、ATR、OBV、CCI、DMI/ADX、威廉指标 %R、ROC、动量、TRIX、动量震荡指标（Awesome Oscillator）等。
 - 一目均衡表（Ichimoku）的云带会画到最新一根 K 线之后；成交量分布（Volume Profile）统计当前屏幕上的 K 线，标出成交量最大的价位（POC）和价值区域，滚动或缩放时自动更新。

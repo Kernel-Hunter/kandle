@@ -102,7 +102,7 @@ export class App {
     symbolBtn: h('button', { class: 'symbol-btn', title: 'Search symbol (start typing anywhere)' }),
     timeframes: h('div', { class: 'seg timeframes', role: 'group', 'aria-label': 'Timeframe' }),
     // Replaces the row of timeframe buttons when the top bar is short of room.
-    timeframeSelect: h('select', { class: 'tf-select', title: 'Timeframe (Alt+1 to Alt+7)', 'aria-label': 'Timeframe' }),
+    timeframeSelect: h('select', { class: 'tf-select', title: 'Timeframe (Alt+1 to Alt+8)', 'aria-label': 'Timeframe' }),
     price: h('span', { class: 'price' }),
     status: h('span', { class: 'status', title: 'Live data connection' }),
     themeBtn: h('button', { class: 'icon-btn', title: 'Toggle theme (Alt+L)', 'aria-label': 'Toggle theme' }),
@@ -826,7 +826,7 @@ export class App {
     const rows: Array<[string, string]> = [
       ['Any letter or digit', 'Search symbols'],
       ['/ or Alt+I', 'Indicators'],
-      ['Alt+1 ... Alt+7', 'Timeframes 1m to 1W'],
+      ['Alt+1 ... Alt+8', 'Timeframes 1m to 1W'],
       ...DRAWING_TOOLS.filter((t) => t.shortcut).map((t): [string, string] => [shortcutLabel(t.shortcut!), t.label]),
       ['Alt+M', 'Magnet on or off'],
       ['Alt+C', 'Next chart type'],

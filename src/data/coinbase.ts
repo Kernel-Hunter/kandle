@@ -16,8 +16,8 @@ export const COINBASE_MAX_BARS = 300;
 const SECOND = 1000;
 
 /**
- * Coinbase only serves 1m, 5m, 15m, 1h, 6h and 1d bars. 4h and 1W are built here
- * by aggregating 1h and 1d bars.
+ * Coinbase only serves 1m, 5m, 15m, 1h, 6h and 1d bars. 30m, 4h and 1W are built here
+ * by aggregating 15m, 1h and 1d bars.
  */
 interface Granularity {
   /** Native Coinbase granularity in seconds. */
@@ -30,6 +30,7 @@ const GRANULARITY: Record<TimeframeId, Granularity> = {
   '1m': { native: 60, factor: 1 },
   '5m': { native: 300, factor: 1 },
   '15m': { native: 900, factor: 1 },
+  '30m': { native: 900, factor: 2 },
   '1h': { native: 3600, factor: 1 },
   '4h': { native: 3600, factor: 4 },
   '1D': { native: 86400, factor: 1 },
@@ -128,7 +129,7 @@ export interface CoinbaseOptions {
 export class CoinbaseSource implements DataSource {
   readonly id = 'coinbase';
   readonly name = 'Coinbase';
-  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
+  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'];
 
   private readonly fetchFn: FetchLike;
   private readonly wsFactory: WebSocketFactory;

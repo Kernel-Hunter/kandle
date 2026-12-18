@@ -131,7 +131,7 @@ export function medianSpacing(times: readonly number[]): number {
 
 /**
  * The timeframe for bars `spacing` ms apart: an exact match, or the shortest Kandle
- * timeframe the bars can be combined into (30 minute bars become 1H bars). Stock data
+ * timeframe the bars can be combined into (10 minute bars become 30m bars). Stock data
  * without weekends still has a median spacing of one day.
  */
 export function detectTimeframe(spacing: number): { timeframe: TimeframeId; resampled: boolean } | null {
@@ -228,7 +228,7 @@ export function parseCsv(text: string): CsvParseResult {
   const spacing = medianSpacing(raw.map((c) => c.time));
   const detected = detectTimeframe(spacing);
   if (!detected) {
-    throw new CsvError(`Bars are ${describeSpacing(spacing)} apart, which does not fit the 1m, 5m, 15m, 1H, 4H, 1D or 1W timeframes.`);
+    throw new CsvError(`Bars are ${describeSpacing(spacing)} apart, which does not fit the 1m, 5m, 15m, 30m, 1H, 4H, 1D or 1W timeframes.`);
   }
   return {
     candles: detected.resampled ? resampleCandles(raw, detected.timeframe) : raw,

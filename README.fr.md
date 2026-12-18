@@ -127,7 +127,7 @@ Un agent a marqué le graphique : ici le plus haut sur 120 bougies et un retrace
 - Actions, ETF et forex américains et mondiaux depuis Twelve Data, Alpaca ou Polygon avec votre propre clé API gratuite. Voir [Sources de données](#sources-de-données).
 - Vos propres données OHLCV depuis un fichier CSV, conservées dans votre navigateur. Voir [Import CSV](#import-csv).
 - Recherche de symboles pour la source choisie, avec des badges Crypto, Stock, ETF, Forex, Index et CSV.
-- Unités de temps : 1m, 5m, 15m, 1H, 4H, 1D, 1W. Faites défiler vers la gauche pour charger un historique plus ancien.
+- Unités de temps : 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Faites défiler vers la gauche pour charger un historique plus ancien.
 - Faites glisser le graphique vers le haut ou le bas pour le déplacer sans changer l'échelle des prix. Double-cliquez sur l'axe des prix pour revenir à la plage automatique.
 - Types de graphique : bougies, bougies creuses, barres (OHLC), ligne, aire et Heikin Ashi, avec une échelle de prix normale, logarithmique ou en pourcentage. Chaque graphique d'une disposition garde la sienne. Heikin Ashi ne change que le dessin des barres : les indicateurs, scripts, backtests, alertes et outils de l'agent continuent d'utiliser les vrais prix, et la légende affiche les valeurs Heikin Ashi sur une ligne à part.
 - 36 indicateurs, autant que vous voulez sur le graphique : MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator et d'autres. Chaque paramètre est modifiable.

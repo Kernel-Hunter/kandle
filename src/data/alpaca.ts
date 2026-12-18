@@ -30,6 +30,7 @@ const TIMEFRAMES: Record<TimeframeId, string> = {
   '1m': '1Min',
   '5m': '5Min',
   '15m': '15Min',
+  '30m': '30Min',
   '1h': '1Hour',
   '4h': '4Hour',
   '1D': '1Day',
@@ -254,7 +255,7 @@ export interface AlpacaOptions {
 export class AlpacaSource implements DataSource {
   readonly id = 'alpaca';
   readonly name = 'Alpaca';
-  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
+  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'];
   readonly markets = ['stock', 'etf'] as const;
   readonly freshness = 'live' as const;
   readonly note = 'Free plan: IEX exchange feed, so volume covers IEX trades only.';

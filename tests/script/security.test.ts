@@ -50,8 +50,9 @@ describe('request.security timeframes', () => {
     expect(requestTimeframe('W')).toBe('1W');
     expect(requestTimeframe('5')).toBe('5m');
     expect(requestTimeframe('15m')).toBe('15m');
+    expect(requestTimeframe('30')).toBe('30m');
+    expect(requestTimeframe('30m')).toBe('30m');
     expect(requestTimeframe('1M')).toBeNull();
-    expect(requestTimeframe('30')).toBeNull();
   });
 });
 
@@ -213,7 +214,7 @@ describe('request.security errors', () => {
     expect(error('plot(request.security(close > open ? "A" : "B", "D", close))')).toBe('request.security needs constant symbol and timeframe');
     expect(error('tf = input.string("D")\nplot(request.security(syminfo.tickerid, tf, close))')).toBeNull();
     expect(error('sym = "ETHUSDT"\nplot(request.security(sym, "D", close))')).toBeNull();
-    expect(error('plot(request.security(syminfo.tickerid, "30", close))')).toBe('Timeframe "30" is not available; use 1, 5, 15, 60, 240, D or W');
+    expect(error('plot(request.security(syminfo.tickerid, "45", close))')).toBe('Timeframe "45" is not available; use 1, 5, 15, 30, 60, 240, D or W');
   });
 
   it('allows at most five different requests', () => {
@@ -331,9 +332,9 @@ plot(request.security(sym, tf, close))`;
   it('reports a string input that is not a timeframe when the script runs', () => {
     const { feeds } = fakeFeeds(series);
     const e = engineFor('tf = input.string("D", "TF")\nplot(request.security("ETHUSDT", tf, close))', BTC_1H, feeds);
-    e.setInputValues({ TF: '30' });
+    e.setInputValues({ TF: '45' });
     expect(e.requests()).toEqual([]);
-    expect(e.run(CANDLES).error?.message).toBe('Timeframe "30" is not available; use 1, 5, 15, 60, 240, D or W');
+    expect(e.run(CANDLES).error?.message).toBe('Timeframe "45" is not available; use 1, 5, 15, 30, 60, 240, D or W');
     e.setInputValues({ TF: 'W' });
     expect(e.run(CANDLES).error).toBeNull();
   });

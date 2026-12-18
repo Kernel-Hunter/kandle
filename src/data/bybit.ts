@@ -9,6 +9,7 @@ const INTERVALS: Record<TimeframeId, string> = {
   '1m': '1',
   '5m': '5',
   '15m': '15',
+  '30m': '30',
   '1h': '60',
   '4h': '240',
   '1D': 'D',
@@ -104,7 +105,7 @@ export interface BybitOptions {
 export class BybitSource implements DataSource {
   readonly id = 'bybit';
   readonly name = 'Bybit';
-  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
+  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'];
   readonly markets = ['crypto'] as const;
   readonly freshness = 'live' as const;
 

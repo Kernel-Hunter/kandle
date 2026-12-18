@@ -16,6 +16,7 @@ const INTERVALS: Record<TimeframeId, number> = {
   '1m': 1,
   '5m': 5,
   '15m': 15,
+  '30m': 30,
   '1h': 60,
   '4h': 240,
   '1D': 1440,
@@ -130,7 +131,7 @@ export interface KrakenOptions {
 export class KrakenSource implements DataSource {
   readonly id = 'kraken';
   readonly name = 'Kraken';
-  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
+  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'];
   readonly markets = ['crypto'] as const;
   readonly freshness = 'live' as const;
   readonly note = 'History is limited to the latest 720 bars per timeframe.';

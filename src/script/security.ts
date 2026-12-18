@@ -51,7 +51,7 @@ export function parseRequestSymbol(text: string): Pick<SecurityRequest, 'symbol'
   return { source: null, symbol: t };
 }
 
-export const timeframeMessage = (text: string): string => `Timeframe "${text}" is not available; use 1, 5, 15, 60, 240, D or W`;
+export const timeframeMessage = (text: string): string => `Timeframe "${text}" is not available; use 1, 5, 15, 30, 60, 240, D or W`;
 
 /** A request with the chart's symbol, source and timeframe filled in. */
 export interface ResolvedRequest {
@@ -93,6 +93,8 @@ const TIMEFRAME_NAMES: Record<string, TimeframeId> = {
   '5m': '5m',
   '15': '15m',
   '15m': '15m',
+  '30': '30m',
+  '30m': '30m',
   '60': '1h',
   '1h': '1h',
   '1H': '1h',

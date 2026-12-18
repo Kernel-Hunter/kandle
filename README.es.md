@@ -122,7 +122,7 @@ Pídele a un agente que marque el gráfico: dibuja los niveles sobre tu gráfico
 - Acciones, ETF y forex de EE. UU. y globales desde Twelve Data, Alpaca o Polygon con tu propia API key gratuita. Consulta [Fuentes de datos](#fuentes-de-datos).
 - Tus propios datos OHLCV desde un archivo CSV, guardados en tu navegador. Consulta [Importar CSV](#importar-csv).
 - Búsqueda de símbolos para la fuente elegida, con insignias Crypto, Stock, ETF, Forex, Index y CSV.
-- Temporalidades: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Desplázate a la izquierda para cargar historial más antiguo.
+- Temporalidades: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Desplázate a la izquierda para cargar historial más antiguo.
 - Arrastra el gráfico hacia arriba o hacia abajo para moverlo sin cambiar la escala de precios. Haz doble clic en el eje de precios para volver al rango automático.
 - Tipos de gráfico: velas, velas huecas, barras (OHLC), línea, área y Heikin Ashi, con escala de precios normal, logarítmica o porcentual. Cada gráfico de una disposición conserva la suya. Heikin Ashi solo cambia cómo se dibujan las barras: los indicadores, scripts, backtests, alertas y herramientas del agente siguen usando los precios reales, y la leyenda muestra los valores de Heikin Ashi en una línea aparte.
 - 36 indicadores, con tantos en el gráfico como quieras: MA, EMA, SMA, WMA, HMA, Bandas de Bollinger, Canal de Donchian, VWAP, Supertrend, Parabolic SAR, Nube Ichimoku, Perfil de volumen, Volumen, MACD, RSI, RSI estocástico, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator y más. Todos los parámetros se pueden editar.

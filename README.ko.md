@@ -142,7 +142,7 @@ Kandle은 [MCP Registry](https://registry.modelcontextprotocol.io/)에 `io.githu
 - Twelve Data, Alpaca, Polygon의 미국 및 해외 주식, ETF, 외환(본인의 무료 API 키 사용). [데이터 소스](#데이터-소스)를 참고하세요.
 - CSV 파일로 가져온 자체 OHLCV 데이터(브라우저에 보관). [CSV 가져오기](#csv-가져오기)를 참고하세요.
 - 선택한 소스의 심볼 검색. Crypto, Stock, ETF, Forex, Index, CSV 배지가 표시됩니다.
-- 타임프레임: 1m, 5m, 15m, 1H, 4H, 1D, 1W. 왼쪽으로 스크롤하면 더 오래된 과거 데이터를 불러옵니다.
+- 타임프레임: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. 왼쪽으로 스크롤하면 더 오래된 과거 데이터를 불러옵니다.
 - 차트를 위아래로 끌어 가격 스케일을 바꾸지 않고 이동할 수 있습니다. 가격 축을 더블 클릭하면 자동 범위로 돌아갑니다.
 - 차트 유형: 캔들, 속이 빈 캔들, 바(OHLC), 선, 영역, 하이킨 아시. 가격 스케일은 일반, 로그, 퍼센트 중에서 고릅니다. 레이아웃의 각 차트는 자신의 설정을 따로 유지합니다. 하이킨 아시는 바를 그리는 방식만 바꿉니다. 지표, 스크립트, 백테스트, 알림, 에이전트 도구는 계속 실제 가격을 사용하며, 범례에는 하이킨 아시 값이 별도의 줄로 표시됩니다.
 - 36개 지표를 차트에 원하는 만큼 올릴 수 있습니다. MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator 등이 있으며, 모든 파라미터를 수정할 수 있습니다.
