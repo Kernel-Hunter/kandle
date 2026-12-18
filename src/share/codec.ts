@@ -13,7 +13,9 @@
  *   r  [right edge bar time or null for the latest bar, bar spacing in px]   chart
  *   i  [[indicator name, [params]], ...]                     indicators
  *   c  [[source id, symbol], ...]  compared symbols, keyless sources only   indicators
- *   d  [[overlay name, [time, price, time, price, ...], text?], ...]   drawings
+ *   d  [[overlay name, [time, price, time, price, ...], text?, style?], ...]   drawings
+ *      style, when present, is { c, fc, ls, side, align, ox, oy, tps, targetLabel }.
+ *      A style with no text is the third element. Older 2- and 3-element tuples still read.
  *   x  [{ c: source code, i?: { input title: value }, g?: strategy settings }, ...]   scripts
  *   l  { n: 1 | 2 | 4, y: [crosshair, timeframe, symbol] as 0 or 1,
  *        p: [[source, symbol, timeframe, [[name, [params]], ...], chart type?, scale?], ...] }   layout
@@ -21,6 +23,7 @@
 import { isChartType, isPriceScale, type ChartType, type PriceScale } from '../chart/chartStyle';
 import { MAX_COMPARE, type CompareSymbol } from '../compare/series';
 import { getIndicatorDef } from '../chart/indicators';
+import { cloneStyle, looksLikeStyle, parseDrawingStyle, POSITION_OVERLAYS, styleWire } from '../chart/drawingStyle';
 import { DRAWING_TOOLS } from '../chart/overlays';
 import { CSV_SOURCE_ID } from '../data/csv';
 import { SOURCES } from '../data/sources';
@@ -61,7 +64,7 @@ const MAX_TIME = 4_102_444_800_000;
 const MAX_PRICE = 1e15;
 const BAR_SPACE = { min: 1, max: 50 } as const;
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const DRAWING_NAMES = new Set(DRAWING_TOOLS.map((t) => t.overlay));
+const DRAWING_NAMES = new Set<string>([...DRAWING_TOOLS.map((t) => t.overlay), ...POSITION_OVERLAYS]);
 
 export class ShareError extends Error {}
 
@@ -169,7 +172,14 @@ export function pickShared(snapshot: ChartSnapshot, include: ShareInclude): { ch
     if (compare.length < snapshot.compare.length) notes.push(COMPARE_KEYED_NOTE);
     if (compare.length > 0) chart.compare = compare;
   }
-  if (include.drawings) chart.drawings = snapshot.drawings.map((d) => ({ ...d, points: d.points.map((p) => ({ ...p })) }));
+  if (include.drawings) {
+    chart.drawings = snapshot.drawings.map((d) => ({
+      name: d.name,
+      points: d.points.map((p) => ({ ...p })),
+      ...(d.text ? { text: d.text } : {}),
+      ...(d.style ? { style: cloneStyle(d.style) } : {}),
+    }));
+  }
   if (include.scripts) {
     chart.scripts = snapshot.scripts.map((s) => ({ source: s.source, inputs: { ...s.inputs }, ...(s.strategy ? { strategy: { ...s.strategy } } : {}) }));
   }
@@ -206,7 +216,9 @@ export function toWire(chart: SharedChart): Record<string, unknown> {
   if (chart.drawings) {
     wire.d = chart.drawings.map((d) => {
       const row: unknown[] = [d.name, d.points.flatMap((p) => [p.timestamp, p.value])];
-      if (d.text) row.push(d.text);
+      const style = styleWire(d.style);
+      if (style) row.push(d.text ?? null, style);
+      else if (d.text) row.push(d.text);
       return row;
     });
   }
@@ -302,10 +314,18 @@ function compare(raw: unknown, notes: Set<string>): CompareSymbol[] {
   return out;
 }
 
+function drawingStyle(raw: unknown): DrawingRecord['style'] {
+  try {
+    return parseDrawingStyle(raw);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : 'a drawing style is invalid');
+  }
+}
+
 function drawings(raw: unknown, notes: Set<string>): DrawingRecord[] {
   const out: DrawingRecord[] = [];
   for (const item of list(raw, 'drawings', LIMITS.drawings)) {
-    const row = list(item, 'drawing fields', 3);
+    const row = list(item, 'drawing fields', 4);
     const name = text(row[0], 'a drawing type', 40);
     const flat = list(row[1], 'drawing points', LIMITS.points * 2);
     if (flat.length === 0 || flat.length % 2 !== 0) fail('a drawing has an odd number of coordinates');
@@ -314,7 +334,20 @@ function drawings(raw: unknown, notes: Set<string>): DrawingRecord[] {
       points.push({ timestamp: finite(flat[i], 'a drawing time', 0, MAX_TIME), value: finite(flat[i + 1], 'a drawing price') });
     }
     const record: DrawingRecord = { name, points };
-    if (row[2] !== undefined) record.text = text(row[2], 'a note', LIMITS.text);
+    if (row.length >= 4) {
+      if (row[2] !== undefined && row[2] !== null) record.text = text(row[2], 'a note', LIMITS.text);
+      const style = drawingStyle(row[3]);
+      if (style) record.style = style;
+    } else if (row[2] !== undefined) {
+      // A style object is the third element only when it uses a style key. Anything else is note text,
+      // which keeps a non-text third element on an old link as an error.
+      if (looksLikeStyle(row[2])) {
+        const style = drawingStyle(row[2]);
+        if (style) record.style = style;
+      } else {
+        record.text = text(row[2], 'a note', LIMITS.text);
+      }
+    }
     if (!DRAWING_NAMES.has(name)) {
       notes.add('Some drawings this version does not have were left out.');
       continue;

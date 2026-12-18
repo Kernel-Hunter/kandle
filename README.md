@@ -134,7 +134,7 @@ To run it from a clone instead, use `pnpm install && pnpm build` and point your 
 | `get_candles` | OHLCV bars by count or time range, optionally with indicator values per bar |
 | `add_indicator`, `remove_indicator`, `list_indicators` | Manage indicators and list the 36 available |
 | `add_compare`, `remove_compare` | Draw other symbols as lines over the main chart, with each one's change since the left edge |
-| `draw` | Trend line, horizontal line or ray, vertical line, ray, extended line, rectangle, Fibonacci retracement, text note, price range, all by price and time |
+| `draw` | Trend line, horizontal line or ray, vertical line, ray, extended line, shaded rectangle, Fibonacci retracement, text note, price range, or a long or short position box, by price and time. Optional style sets colour, fill, dash and label placement |
 | `remove_drawing`, `clear_drawings` | Remove drawings |
 | `screenshot` | PNG of a chart, returned as an image |
 | `set_alert`, `list_alerts`, `remove_alert` | Alerts on price, drawn lines and indicators |
@@ -235,7 +235,7 @@ Keys stay in your browser and only go to that provider's API.
 - Chart types: candles, hollow candles, bars (OHLC), line, area and Heikin Ashi, with a normal, logarithmic or percent price scale. Each chart in a layout keeps its own. Heikin Ashi only changes how bars are drawn: indicators, scripts, backtests, alerts and the agent tools keep using the real prices, and the legend shows the Heikin Ashi values on their own line.
 - 36 indicators, with as many on the chart as you like: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator and more. Every parameter can be edited.
 - Ichimoku Cloud with the cloud drawn ahead of the last candle, and a volume profile of the bars on screen that marks the point of control and the value area. The profile updates as you scroll and zoom.
-- Drawing tools: trend line, ray, extended line, horizontal line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, price range, text notes and price labels. Select a drawing to move it or delete it. An optional magnet snaps points to candle prices.
+- Drawing tools: trend line, ray, extended line, horizontal line and ray, vertical line, parallel channel, rectangle, long position, short position, Fibonacci retracement, price range, text notes and price labels. Select a drawing to move it or delete it. An optional magnet snaps points to candle prices. A drawing can carry a colour, fill, dash and label. Rectangles can be shaded zones. Long position and short position drop a box on one click, with handles for the entry, target, stop and width. See [Styled drawings](#styled-drawings).
 - Your symbol, timeframe, chart type, price scale, theme, indicators, and drawings (saved per symbol) come back when you reload.
 - Dark and light themes.
 - Keyboard shortcuts for most actions. Press `?` in the app to see them all.
@@ -272,6 +272,8 @@ Keys stay in your browser and only go to that provider's API.
 | `Alt+H` | Horizontal line |
 | `Alt+V` | Vertical line |
 | `Alt+B` | Rectangle |
+| `Alt+U` | Long position |
+| `Alt+D` | Short position |
 | `Alt+F` | Fibonacci retracement |
 | `Alt+P` | Price range |
 | `Alt+N` | Text note |
@@ -666,6 +668,42 @@ https://kernel-hunter.github.io/kandle/?symbol=ETHUSDT&source=binance&tf=4h&ind=
 | `scale` | `normal`, `log`, `percent` | your own |
 
 It opens the same temporary view as a share link, with **Keep it** and **Back to my chart**. A value Kandle does not know shows an error and opens your own chart. Drawings, scripts and layouts need a normal share link.
+
+### Styled drawings
+
+A drawing inside a share link is `[name, [time, price, time, price, ...], text?, style?]`. Links written as two or three elements still open. When there is a style and no text, the style object is the third element. `style` uses these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `c` | Line, border and label colour, such as `#14a37a` or `rgba(20, 184, 166, 0.9)` |
+| `fc` | Fill colour |
+| `ls` | `solid`, `dashed` or `dotted` |
+| `align` or `side` | `left`, `right` or `auto` (the default). `auto` puts each label on the side of the box with fewer candles behind it. `align` wins when both are set |
+| `ox`, `oy` | Label offset in pixels |
+| `tps` | For a position, up to 8 intermediate targets `{ "price", "label"? }`, each strictly between the entry and the final target. They are drawn nearest first as TP1, TP2, ... unless a step has its own label |
+| `targetLabel` | Name of the final target. With steps it defaults to TP2, TP3, ... and without steps to Target |
+
+A horizontal line or ray uses `c` and `ls`, and its text is a label at the right end of the line, kept off the line. Nearby labels move apart so they do not cover each other.
+
+A shaded zone is a rectangle. `fc` is the fill, `c` is the border, and the text sits inside the zone:
+
+```json
+["rectangle", [1710000000000, 45790, 1710003600000, 45951], "5m Bull FVG 45,790-45,951", { "c": "#14b8a6", "fc": "rgba(20, 184, 166, 0.18)" }]
+```
+
+**Long position** (`Alt+U`) and **Short position** (`Alt+D`) are on the drawing toolbar. One click drops the box: the click is the entry at the left edge, the box runs 24 bars to the right, and the target is twice as far from the entry as the stop (2R). Drag the entry handle to move the entry or the left edge, the target handle to move the target or the right edge, and the stop handle to change the stop price. Drag the box itself to move it. Select it and press Delete to remove it. It is saved with the symbol and travels in a share link like any other drawing.
+
+`longPosition` and `shortPosition` take three points: the entry (`start time`, `entry price`), the final target (`end time`, `target price`) and the stop (`end time`, `stop price`). The green zone runs from the entry to the final target and the red zone from the entry to the stop. Each step and the final target is labelled with its price, the percent move and the multiple of the stop distance. The stop is -1.00R. A summary sits in the right margin: `label · entry · R:R`, using the final target. One intermediate step makes the final target TP2:
+
+```json
+["longPosition", [1710000000000, 46010, 1710007200000, 46820, 1710007200000, 45840], "BTC-1217SC LONG", { "align": "auto", "tps": [{ "price": 46400, "label": "TP1" }] }]
+```
+
+```json
+["shortPosition", [1710000000000, 58.6, 1710007200000, 57.62, 1710007200000, 58.9], "SOL-1217FJ SHORT", { "tps": [{ "price": 58.16 }] }]
+```
+
+An embed (`?embed=1`) fits the price scale around every drawn level, with a little padding, and leaves room on the right for those labels. Agents draw the same overlays with `draw` types `long_position` and `short_position`, passing `text` and `style`.
 
 Agents can make links with the `get_share_link` tool. In the page, `await window.kandle.share({ include: { scripts: true } })` returns the URL.
 

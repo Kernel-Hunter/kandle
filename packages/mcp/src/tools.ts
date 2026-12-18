@@ -21,6 +21,8 @@ export const DRAWING_TYPES = [
   'fib',
   'text',
   'price_range',
+  'long_position',
+  'short_position',
 ] as const;
 
 /** Data source ids, matching SOURCES in src/data/sources.ts. */
@@ -60,6 +62,33 @@ const point = z.object({
   time: time.optional().describe('Bar time. Optional for horizontal lines; defaults to the latest bar.'),
   price: z.number().finite().describe('Price level'),
 });
+
+const COLOUR = /^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*(?:\d{1,3}\s*,\s*){2}\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}(?:\.\d+)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|[a-zA-Z]{1,24})$/;
+
+const drawingStyle = z
+  .object({
+    c: z.string().regex(COLOUR, 'c must be a hex, rgb, hsl or named colour').optional().describe('Stroke, line and label colour'),
+    fc: z.string().regex(COLOUR, 'fc must be a hex, rgb, hsl or named colour').optional().describe('Fill colour'),
+    ls: z.enum(['solid', 'dashed', 'dotted']).optional().describe('Line style'),
+    side: z.enum(['left', 'right', 'auto']).optional().describe('Label side. align wins when both are set'),
+    align: z.enum(['left', 'right', 'auto']).optional().describe('Label side. auto uses the side of the box with fewer candles'),
+    ox: z.number().finite().min(-500).max(500).optional().describe('Label offset in pixels, horizontal'),
+    oy: z.number().finite().min(-500).max(500).optional().describe('Label offset in pixels, vertical'),
+    tps: z
+      .array(
+        z
+          .object({
+            price: z.number().finite().describe('Intermediate target, strictly between entry and the final target'),
+            label: z.string().max(40).optional().describe('Step name. Defaults to TP1, TP2, ... nearest first'),
+          })
+          .strict(),
+      )
+      .max(8)
+      .optional()
+      .describe('Up to 8 intermediate take-profit steps for a long or short position'),
+    targetLabel: z.string().max(40).optional().describe('Name of the final target. Defaults to TP(n+1), or Target when there are no steps'),
+  })
+  .strict();
 
 export const schemas = {
   get_bridge_status: z.object({}),
@@ -120,8 +149,9 @@ export const schemas = {
       .array(point)
       .min(1)
       .max(3)
-      .describe('Anchor points. Horizontal line, horizontal ray, vertical line and text take 1 point; the others take 2.'),
-    text: z.string().max(280).optional().describe('Label for text notes'),
+      .describe('Anchor points. Horizontal line, horizontal ray, vertical line and text take 1 point. A long or short position takes 3: entry (start time and price), final target (end time and price), stop (end time and price). The others take 2.'),
+    text: z.string().max(280).optional().describe('Note, zone label, right-edge line label, or the position summary name'),
+    style: drawingStyle.optional().describe('Colour, dash, label placement and, for a position, intermediate targets'),
   }),
   remove_drawing: z.object({ id: z.string().min(1).max(80).describe('Drawing id from get_chart_state or draw') }),
   clear_drawings: z.object({}),
@@ -291,7 +321,7 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'draw',
     title: 'Draw',
     description:
-      'Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point) or price_range. Returns the drawing id.',
+      'Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point), price_range, long_position or short_position. style sets colour (c), fill (fc), line style (ls: solid, dashed, dotted), label side (align or side: left, right, auto) and label offsets (ox, oy). A rectangle with fc is a shaded zone and text is its label. A long or short position takes entry, final target and stop: a green zone to the target, a red zone to the stop, dashed intermediate tps, and a summary of the full-target R:R. Returns the drawing id.',
     method: 'draw',
   },
   { name: 'remove_drawing', title: 'Remove drawing', description: 'Removes one drawing by id.', method: 'remove_drawing', destructive: true },
@@ -399,6 +429,7 @@ export function normalizeTimeframe(value: string): (typeof TIMEFRAMES)[number] {
 }
 
 const ONE_POINT: ReadonlySet<string> = new Set(['horizontal_line', 'horizontal_ray', 'vertical_line', 'text']);
+const THREE_POINT: ReadonlySet<string> = new Set(['long_position', 'short_position']);
 
 /**
  * Converts validated arguments into bridge parameters: times become milliseconds,
@@ -424,9 +455,9 @@ export function prepareArgs(name: ToolName, args: Record<string, unknown>): Reco
         price: p.price,
         ...(p.time !== undefined ? { time: parseTime(p.time) } : {}),
       }));
-      const need = ONE_POINT.has(type) ? 1 : 2;
+      const need = THREE_POINT.has(type) ? 3 : ONE_POINT.has(type) ? 1 : 2;
       if (points.length < need) throw new Error(`${type} needs ${need} point${need > 1 ? 's' : ''}`);
-      if (need === 2 && points.slice(0, 2).some((p) => p.time === undefined)) throw new Error(`${type} needs a time on both points`);
+      if (need >= 2 && points.slice(0, need).some((p) => p.time === undefined)) throw new Error(`${type} needs a time on ${need === 2 ? 'both points' : 'each point'}`);
       if ((type === 'vertical_line' || type === 'text') && points[0].time === undefined) throw new Error(`${type} needs a time`);
       if (type === 'text' && !out.text) throw new Error('text drawings need text');
       out.points = points.slice(0, need);

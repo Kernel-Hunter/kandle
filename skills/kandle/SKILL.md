@@ -30,7 +30,7 @@ Use `get_candles` for numbers and `screenshot` to see what the user sees. Prefer
 2. Find swing highs and lows: a bar whose high (low) is the highest (lowest) of the 5 bars on each side.
 3. Cluster swings within about 0.5 percent of each other (use about 1 percent on 1D and 1W). Rank clusters by how many swings touch them and how recent the last touch is.
 4. Keep the 2 or 3 strongest levels above the last price and the 2 or 3 below.
-5. Draw each with `draw` type `horizontal_line` (only `price` is needed). Add a `text` note at the most recent touch, such as "R1, 4 touches".
+5. Draw each with `draw` type `horizontal_line` (only `price` is needed). Add a `text` note at the most recent touch, such as "R1, 4 touches". Pass `style` when the line should be coloured or dashed, for example `{ "c": "#f23645", "ls": "dashed" }`. The note is drawn at the right end of the line.
 6. Explain each level: how many touches, when, and how price reacted.
 
 ## Workflow: trend
@@ -87,6 +87,12 @@ Use replay to walk through history without seeing the future, for example to che
 `set_layout` with `charts` 2 or 4 shows more charts; give `panes` a symbol and timeframe each, for example the same symbol on 1D, 4H, 1H and 15m. Pass `pane` to `get_chart_state`, `get_candles`, `add_indicator`, `screenshot` and the other pane tools. Drawings, alerts and replay apply to pane 1.
 
 `set_chart_style` changes how a pane draws its bars (`candles`, `hollow_candles`, `bars`, `line`, `area`, `heikin_ashi`) and its price scale (`normal`, `log`, `percent`). Use `log` for long histories. In `heikin_ashi` the screen shows averaged bars, but `get_candles`, indicator values and alerts are still the real OHLC, so quote those.
+
+## Zones and position boxes
+
+- A shaded zone is `draw` type `rectangle` with two corners, `text` as the label inside the zone, and `style` `{ "c": "#14b8a6", "fc": "rgba(20, 184, 166, 0.18)" }` for the border and fill.
+- A position box is `long_position` or `short_position` with three points: entry (start time and price), final target (end time and price) and stop (end time and price). The same tools are on the drawing toolbar (Alt+U and Alt+D): one click drops a 24-bar box at 2R, and the handles adjust the entry, target, stop and width. `text` is the name in the right-margin summary. `style.tps` is up to 8 intermediate targets `{ "price", "label"? }` strictly between entry and the final target, drawn nearest first. `style.align` is `left`, `right` or `auto` (the side with fewer candles). `style.targetLabel` renames the final target; otherwise it is TP2 when there is one step, and Target when there are none.
+- The summary shows the reward-to-risk ratio of the final target. Describe it as what is drawn. Do not tell the user to take the trade.
 
 ## Share links
 

@@ -148,6 +148,9 @@ describe('argument preparation', () => {
     expect(() => prepareArgs('get_candles', { from: Date.UTC(2026, 9, 2), to: Date.UTC(2026, 9, 1) })).toThrow(/before/);
     expect(() => prepareArgs('remove_indicator', {})).toThrow(/id or name/);
     expect(() => prepareArgs('draw', { type: 'trend_line', points: [{ price: 1 }] })).toThrow(/needs 2 points/);
+    expect(() => prepareArgs('draw', { type: 'long_position', points: [{ price: 1, time: 1 }, { price: 2, time: 2 }] })).toThrow(/needs 3 points/);
+    expect(schemas.draw.parse({ type: 'long_position', points: [{ time: 1, price: 10 }, { time: 2, price: 12 }, { time: 2, price: 9 }], text: 'LONG', style: { align: 'auto', tps: [{ price: 11, label: 'TP1' }], targetLabel: 'TP2' } }).style).toEqual({ align: 'auto', tps: [{ price: 11, label: 'TP1' }], targetLabel: 'TP2' });
+    expect(schemas.draw.safeParse({ type: 'rectangle', points: [{ time: 1, price: 1 }, { time: 2, price: 2 }], style: { ls: 'wavy' } }).success).toBe(false);
     expect(() => prepareArgs('draw', { type: 'trend_line', points: [{ price: 1, time: 1 }, { price: 2 }] })).toThrow(/time on both/);
     expect(() => prepareArgs('draw', { type: 'text', points: [{ price: 1, time: 1 }] })).toThrow(/need text/);
     expect(() => prepareArgs('set_alert', { type: 'price' })).toThrow(/need a level/);

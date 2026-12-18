@@ -11,7 +11,7 @@ export const PAGE = 'https://kernel-hunter.github.io/kandle/';
 
 /** One drawing of every type, with as many points as the tool takes. */
 export const ALL_DRAWINGS: DrawingRecord[] = DRAWING_TOOLS.map((tool, i) => {
-  const count = tool.overlay === 'parallelStraightLine' ? 3 : ['horizontalStraightLine', 'horizontalRayLine', 'verticalStraightLine', 'textNote', 'priceLine'].includes(tool.overlay) ? 1 : 2;
+  const count = tool.overlay === 'parallelStraightLine' || tool.overlay === 'longPosition' || tool.overlay === 'shortPosition' ? 3 : ['horizontalStraightLine', 'horizontalRayLine', 'verticalStraightLine', 'textNote', 'priceLine'].includes(tool.overlay) ? 1 : 2;
   const record: DrawingRecord = {
     name: tool.overlay,
     points: Array.from({ length: count }, (_, p) => ({ timestamp: T0 + (i * 10 + p) * H, value: 2500.123456789 + i * 17.25 + p * 3.5 })),

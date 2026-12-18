@@ -2,6 +2,7 @@ import type { Chart, KLineData } from 'klinecharts';
 import type { BridgeMethod } from '../../packages/mcp/src/protocol';
 import { describeAlert, LINE_OVERLAYS, lineValueAt, type Alert, type AlertCondition, type AlertEngine, type LineGeometry, type NewAlert } from '../alerts/engine';
 import { parseChartStyleChange, type ChartStyle } from '../chart/chartStyle';
+import { parseDrawingStyle, sanitizeStyle, type DrawingStyle } from '../chart/drawingStyle';
 import type { CompareReport } from '../compare/controller';
 import type { CompareSymbol } from '../compare/series';
 import { INDICATORS, getIndicatorDef } from '../chart/indicators';
@@ -82,7 +83,7 @@ export interface HostEnv {
   searchSymbols?(source: string, query: string): Promise<SymbolMeta[]>;
   fetchCandles(source: string, symbol: string, timeframe: TimeframeId, options: { before?: number; limit?: number }): Promise<Candle[]>;
   /** Draws on the main chart through the app so the drawing is saved and editable. */
-  draw(overlay: string, points: DrawingPoint[], text?: string): string | null;
+  draw(overlay: string, points: DrawingPoint[], text?: string, style?: DrawingStyle): string | null;
   removeDrawing(id: string): boolean;
   clearDrawings(): number;
   /** The script runner if this build has one (window.kandle.runScript). */
@@ -121,10 +122,19 @@ export const DRAWING_OVERLAYS: Record<string, string> = {
   fib: 'fibRetracement',
   text: 'textNote',
   price_range: 'priceRange',
+  long_position: 'longPosition',
+  short_position: 'shortPosition',
 };
 
 const OVERLAY_TYPES: Record<string, string> = Object.fromEntries(Object.entries(DRAWING_OVERLAYS).map(([k, v]) => [v, k]));
 const ONE_POINT = new Set(['horizontal_line', 'horizontal_ray', 'vertical_line', 'text']);
+const THREE_POINT = new Set(['long_position', 'short_position']);
+
+function pointsNeeded(type: string): number {
+  if (THREE_POINT.has(type)) return 3;
+  if (ONE_POINT.has(type)) return 1;
+  return 2;
+}
 const DRAWINGS_GROUP = 'drawings';
 const MAX_BARS = 5000;
 
@@ -201,6 +211,7 @@ export interface DrawingReport {
   type: string;
   points: Array<{ time: string; price: number }>;
   text?: string;
+  style?: DrawingStyle;
 }
 
 /**
@@ -224,7 +235,10 @@ export function reportDrawings(chart: ChartLike): { drawings: DrawingReport[]; t
           .filter((p) => typeof p.timestamp === 'number' && typeof p.value === 'number')
           .map((p) => ({ time: iso(p.timestamp as number), price: round(p.value) as number })),
       };
-      const text = (o.extendData as { text?: string } | undefined)?.text;
+      const ext = o.extendData as { text?: string; style?: DrawingStyle } | undefined;
+      const style = sanitizeStyle(ext?.style);
+      if (style) report.style = style;
+      const text = ext?.text;
       if (!text) return report;
       if (notes >= NOTE_TEXT_LIMITS.notes) {
         truncated++;
@@ -559,8 +573,8 @@ export function createHandlers(env: HostEnv): Record<BridgeMethod, Handler> {
       if (!Array.isArray(rawPoints) || rawPoints.length === 0) throw new Error('points must be a non-empty list');
       const bars = pane.chart().getDataList();
       const lastTime = bars[bars.length - 1]?.timestamp;
-      const need = ONE_POINT.has(type) ? 1 : 2;
-      if (rawPoints.length < need) throw new Error(`${type} needs ${need} points`);
+      const need = pointsNeeded(type);
+      if (rawPoints.length < need) throw new Error(`${type} needs ${need} point${need === 1 ? '' : 's'}`);
       const points: DrawingPoint[] = rawPoints.slice(0, need).map((p: unknown, i: number) => {
         const r = (p ?? {}) as Record<string, unknown>;
         const price = num(r, 'price');
@@ -575,9 +589,10 @@ export function createHandlers(env: HostEnv): Record<BridgeMethod, Handler> {
       });
       const text = str(params, 'text');
       if (type === 'text' && !text) throw new Error('Text notes need text');
-      const id = env.draw(overlay, points, type === 'text' ? text : undefined);
+      const style = params.style === undefined || params.style === null ? undefined : parseDrawingStyle(params.style);
+      const id = style ? env.draw(overlay, points, text, style) : env.draw(overlay, points, text);
       if (!id) throw new Error(`Could not draw ${type}`);
-      return { id, type, points: points.map((p) => ({ time: iso(p.timestamp), price: p.value })), ...(text ? { text } : {}) };
+      return { id, type, points: points.map((p) => ({ time: iso(p.timestamp), price: p.value })), ...(text ? { text } : {}), ...(style ? { style } : {}) };
     },
 
     remove_drawing: async (params) => {
