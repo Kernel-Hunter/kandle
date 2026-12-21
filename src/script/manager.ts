@@ -2,7 +2,7 @@
  * Owns the scripts on a chart: compiles them, adds them as indicators, keeps their input
  * values, and reports changes so the layout can be saved.
  */
-import type { Chart } from 'klinecharts';
+import type { Chart, KLineData } from 'klinecharts';
 import { compileScript, type InputDef, type InputValue, type RequestFeeds, type ResolvedRequest, type RunResult, type ScriptEngine, type StrategyReport, type SymbolContext } from './engine';
 import type { ScriptError } from './errors';
 import { registerScriptIndicator, scriptIndicator, tradesIndicator, SCRIPT_INDICATOR } from './render';
@@ -158,6 +158,8 @@ function closedOn(engine: ScriptEngine, title: string, index: number, after?: nu
 
 export class ScriptManager {
   private items: Item[] = [];
+  /** Copies of scripts run on another chart's bars for alerts, by chart and script id. */
+  private readonly copies = new Map<string, { key: string; engine: ScriptEngine }>();
   private readonly listeners = new Set<() => void>();
   private readonly runListeners = new Set<(id: string) => void>();
 
@@ -283,6 +285,35 @@ export class ScriptManager {
   closedCondition(id: string, title: string, index: number, after?: number): ClosedCondition | null {
     const item = this.items.find((i) => i.id === id);
     return item ? closedOn(item.engine, title, index, after) : null;
+  }
+
+  /**
+   * closedCondition() with the script run on another chart's bars, for an alert whose symbol
+   * that chart shows and this one does not. The script is not added to the other chart.
+   */
+  closedConditionOn(chart: { index: number; bars: KLineData[]; symbol: SymbolContext }, id: string, title: string, index: number, after?: number): ClosedCondition | null {
+    const item = this.items.find((i) => i.id === id);
+    if (!item || chart.bars.length === 0) return null;
+    const { source } = item.engine;
+    const inputs = item.engine.inputValues();
+    const strategy = item.engine.strategyOverrides();
+    const slot = `${chart.index}:${id}`;
+    const key = JSON.stringify([source, inputs, strategy]);
+    let copy = this.copies.get(slot);
+    if (copy?.key !== key) {
+      const compiled = compileScript(source);
+      if (!compiled.ok) return null;
+      compiled.engine.setInputValues(inputs);
+      compiled.engine.setStrategySettings(strategy);
+      compiled.engine.setFeeds(this.host.feeds ?? null);
+      copy = { key, engine: compiled.engine };
+      this.copies.set(slot, copy);
+    }
+    copy.engine.setSymbol(chart.symbol);
+    // Requested series may have arrived since the last run.
+    if (copy.engine.hasRequests) copy.engine.invalidate();
+    copy.engine.run(chart.bars);
+    return closedOn(copy.engine, title, index, after);
   }
 
   /** Last non-na value of each plot, for automation results. */

@@ -69,14 +69,15 @@ function setup(source: string, title: string, index = 0) {
   const res = main.manager.add(source);
   expect(res.error).toBeUndefined();
   const engine = new AlertEngine(new MemoryStorage());
+  const panes: ScriptPane[] = [main];
   /** What a live update on `p` fires. */
   const check = (p: ScriptPane = main) => {
     const last = p.chart().getDataList().at(-1)!;
     const tick = { time: last.timestamp, price: last.close, high: last.high, low: last.low };
-    return engine.onTick('binance', p.info().symbol, tick, { scriptCondition: (a, seen) => scriptCondition(a, p, main, seen) }, ['script']).map((f) => f.text);
+    return engine.onTick('binance', p.info().symbol, tick, { scriptCondition: (a, seen) => scriptCondition(a, p, panes, seen) }, ['script']).map((f) => f.text);
   };
   engine.add({ source: 'binance', symbol: 'BTCUSDT', kind: 'script', condition: 'crosses', frequency: 'every', script: { id: res.id!, title, index } });
-  return { main, check, id: res.id! };
+  return { main, panes, check, id: res.id! };
 }
 
 const ALWAYS = 'indicator("A", overlay = true)\nalertcondition(true, "Always")';
@@ -140,18 +141,20 @@ describe('bars missed while disconnected', () => {
 
 describe('a symbol that is only on chart 2', () => {
   it('runs the main chart script on chart 2 bars', () => {
-    const { main, check } = setup(ALWAYS, 'Always');
+    const { main, panes, check } = setup(ALWAYS, 'Always');
     check();
     main.load(bars(3), 'ETHUSDT');
     const second = pane(2, 'BTCUSDT');
+    panes.push(second);
     expect(check(second)).toEqual([]);
     second.show(4);
     expect(check(second)).toEqual(['Always']);
   });
 
   it('leaves the alert to the main chart when both show the symbol', () => {
-    const { main, check } = setup(ALWAYS, 'Always');
+    const { main, panes, check } = setup(ALWAYS, 'Always');
     const second = pane(2, 'BTCUSDT');
+    panes.push(second);
     check();
     check(second);
     main.show(4);
@@ -160,10 +163,24 @@ describe('a symbol that is only on chart 2', () => {
     expect(check(second)).toEqual([]);
   });
 
-  it('stops when the script is removed from the main chart', () => {
-    const { main, check, id } = setup(ALWAYS, 'Always');
+  it('is answered by one chart when two of the others show it', () => {
+    const { main, panes, check } = setup(ALWAYS, 'Always');
     main.load(bars(3), 'ETHUSDT');
     const second = pane(2, 'BTCUSDT');
+    const third = pane(3, 'BTCUSDT');
+    panes.push(second, third);
+    check(second);
+    check(third);
+    second.show(4);
+    third.show(4);
+    expect([...check(second), ...check(third), ...check(second)]).toEqual(['Always']);
+  });
+
+  it('stops when the script is removed from the main chart', () => {
+    const { main, panes, check, id } = setup(ALWAYS, 'Always');
+    main.load(bars(3), 'ETHUSDT');
+    const second = pane(2, 'BTCUSDT');
+    panes.push(second);
     check(second);
     main.manager.remove(id);
     second.show(4);

@@ -185,7 +185,7 @@ export function createFeatures(deps: FeatureDeps): Features {
         .map((p) => ({ timestamp: p.timestamp as number, value: p.value as number }));
       return points.length ? { name: overlay.name, points, id: overlay.id } : null;
     },
-    scriptCondition: (alert: Alert, seen?: ClosedMark) => (mainPane ? scriptCondition(alert, pane, mainPane, seen) : null),
+    scriptCondition: (alert: Alert, seen?: ClosedMark) => scriptCondition(alert, pane, layoutRef?.allPanes() ?? (mainPane ? [mainPane] : []), seen),
     indicatorValue: (alert: Alert) => {
       const ref = alert.indicator;
       if (!ref) return null;
