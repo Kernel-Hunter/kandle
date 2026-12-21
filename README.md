@@ -603,7 +603,10 @@ Click **Alerts** to create and manage alerts for the main chart's symbol:
 - Price crosses, crosses up, crosses down or touches a level.
 - Price crosses or touches a horizontal line, horizontal ray, trend line, ray or extended line you drew. If you move the line, the alert follows it.
 - An indicator line, such as RSI or MACD, crosses a level.
-- A script condition: pick **Script condition**, then one of the `alertcondition(condition, title, message)` calls of the scripts on the main chart. It fires when a bar closes with the condition true, never while the bar is still forming, and shows the title and message. The alert is saved with the script's id, so it keeps working after a reload and after you edit the script, as long as the condition keeps its title. Removing the script stops it. Strategy order alerts, `alert()` and alerts through the agent tools are not supported yet.
+- A script condition: pick **Script condition**, then one of the `alertcondition(condition, title, message)` calls of the scripts on the main chart. It fires when a bar closes with the condition true, never while the bar is still forming, and shows the title and message. The alert is saved with the script's id, so it keeps working after a reload and after you edit the script, as long as the condition keeps its title. Removing the script stops it.
+- Strategy order fills: with a `strategy()` script on the main chart, pick **Script condition** and then **Order fills**. When a bar closes, the alert lists the orders that filled on it (entry or exit, buy or sell, quantity, price and the order's comment or id). An order that fills at the next bar's open is reported when that bar closes, so the alert comes about one bar after the signal. `alert_message` and `disable_alert` are not used.
+
+`alert()` and script alerts through the agent tools are not supported yet.
 
 Each alert fires once, or every time (at most once per bar). When one fires you get a browser notification, a message in the app and a short sound. Kandle asks for notification permission when you create your first alert. Alerts are saved in your browser and are checked against live data while a Kandle tab is open; they do not run when the tab is closed. Alerts on a symbol shown in any of the charts on screen are checked.
 

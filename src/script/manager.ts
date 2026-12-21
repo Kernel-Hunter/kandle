@@ -8,7 +8,7 @@ import type { ScriptError } from './errors';
 import { registerScriptIndicator, scriptIndicator, tradesIndicator, SCRIPT_INDICATOR } from './render';
 import { backtestSummary, type BacktestJson } from './backtestJson';
 import { MAX_SCRIPTS, MAX_SCRIPT_LENGTH, type ScriptRecord } from './persist';
-import type { StrategyConfig } from './strategy';
+import type { Fill, StrategyConfig } from './strategy';
 import { STRATEGY_KEYS, parseStrategyPatch, type StrategyOverrides, type StrategyPatch } from './strategySettings';
 
 export { sanitizeScripts, MAX_SCRIPTS, MAX_SCRIPT_LENGTH, type ScriptRecord } from './persist';
@@ -30,7 +30,17 @@ export interface RunScriptResult {
   detail?: ScriptErrorInfo;
 }
 
-/** One alertcondition() call of a script on the chart. */
+/** Index of a strategy's "Order fills" condition; alertcondition() calls count from 0. */
+export const ORDER_FILLS_INDEX = -1;
+const ORDER_FILLS_TITLE = 'Order fills';
+
+const short = (v: number) => Number(v.toPrecision(8));
+
+function describeFill(f: Fill): string {
+  return `${f.kind} ${f.side > 0 ? 'buy' : 'sell'} ${short(f.qty)} at ${short(f.price)} (${f.label})`;
+}
+
+/** One alertcondition() call of a script on the chart, or the order fills of a strategy. */
 export interface ScriptAlertCondition {
   scriptId: string;
   scriptTitle: string;
@@ -39,7 +49,7 @@ export interface ScriptAlertCondition {
   message: string;
 }
 
-/** What an alertcondition() said on the last bar that has closed. */
+/** What an alertcondition() said, or what a strategy filled, on the last bar that has closed. */
 export interface ClosedCondition {
   /** Open time of that bar. */
   time: number;
@@ -226,28 +236,42 @@ export class ScriptManager {
     };
   }
 
-  /** Every alertcondition() of every script on the chart, for the Alerts panel. */
+  /** Every alertcondition() and strategy of the scripts on the chart, for the Alerts panel. */
   alertConditions(): ScriptAlertCondition[] {
-    return this.items.flatMap((i) =>
-      i.engine.outputs.alertConditions.map((c) => ({ scriptId: i.id, scriptTitle: i.engine.meta.shortTitle, index: c.index, title: c.title, message: c.message })),
-    );
+    return this.items.flatMap((i) => {
+      const base = { scriptId: i.id, scriptTitle: i.engine.meta.shortTitle };
+      const conditions = i.engine.outputs.alertConditions.map((c) => ({ ...base, index: c.index, title: c.title, message: c.message }));
+      if (i.engine.isStrategy) conditions.push({ ...base, index: ORDER_FILLS_INDEX, title: ORDER_FILLS_TITLE, message: '' });
+      return conditions;
+    });
   }
 
   /**
    * The condition `title` of script `id` on the last bar that has closed (the one before the
    * forming bar), or null when the script, the condition or two bars are missing. After the
    * script is edited the title finds the condition again even if its position changed; `index`
-   * only tells apart conditions that share a title.
+   * only tells apart conditions that share a title. ORDER_FILLS_INDEX asks a strategy for the
+   * orders that filled on that bar.
    */
   closedCondition(id: string, title: string, index: number): ClosedCondition | null {
     const item = this.items.find((i) => i.id === id);
     if (!item || item.engine.lastError) return null;
+    if (index === ORDER_FILLS_INDEX) return this.closedFills(item);
     const matches = item.engine.outputs.alertConditions.filter((c) => c.title === title);
     const cond = matches.find((c) => c.index === index) ?? matches[0];
     const count = item.engine.barCount;
     if (!cond || count < 2) return null;
     const bar = count - 2;
     return { time: item.engine.bars.time[bar], met: cond.values[bar] === true, title: cond.title, message: cond.message };
+  }
+
+  private closedFills(item: Item): ClosedCondition | null {
+    const report = item.engine.strategy;
+    const count = item.engine.barCount;
+    if (!report || count < 2) return null;
+    const bar = count - 2;
+    const message = report.fills.filter((f) => f.bar === bar).map(describeFill).join('; ');
+    return { time: item.engine.bars.time[bar], met: message !== '', title: item.engine.meta.shortTitle, message };
   }
 
   /** Last non-na value of each plot, for automation results. */

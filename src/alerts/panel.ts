@@ -17,7 +17,7 @@ export interface AlertsPanelOptions {
   indicators: () => ActiveIndicator[];
   /** Creates an alert with the same rules as the agent's set_alert tool. */
   create: (params: Record<string, unknown>) => Promise<unknown>;
-  /** alertcondition() calls of the scripts on the main chart. */
+  /** alertcondition() calls and strategies of the scripts on the main chart. */
   scriptConditions: () => ScriptAlertCondition[];
   /** Creates an alert for one of them, starting from the last closed bar. */
   createScript: (condition: ScriptAlertCondition, frequency: 'once' | 'every', message: string) => void;
@@ -115,7 +115,7 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
     const conditions = options.scriptConditions();
     scriptCondition.replaceChildren(
       ...(conditions.length === 0
-        ? [h('option', { value: '' }, 'No alertcondition() in the scripts on this chart')]
+        ? [h('option', { value: '' }, 'No alertcondition() or strategy() in the scripts on this chart')]
         : conditions.map((c, i) => h('option', { value: String(i) }, `${c.scriptTitle}: ${c.title}`))),
     );
   };
@@ -146,7 +146,7 @@ export function createAlertsPanel(options: AlertsPanelOptions) {
   const submit = async () => {
     if (type.value === 'script') {
       const picked = options.scriptConditions()[Number(scriptCondition.value)];
-      if (!picked) return options.toast('Add a script with alertcondition() first', 'error');
+      if (!picked) return options.toast('Add a strategy or a script with alertcondition() first', 'error');
       options.createScript(picked, frequency.value === 'every_time' ? 'every' : 'once', message.value.trim());
       message.value = '';
       options.toast('Alert created');
