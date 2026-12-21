@@ -245,7 +245,7 @@ describe('script alerts', () => {
 
   it('fires on every closed bar for "every" alerts and uses a custom message', () => {
     const e = new AlertEngine(new MemoryStorage());
-    e.add(scriptAlert({ frequency: 'every', message: 'mine' }), undefined, 0);
+    e.add(scriptAlert({ frequency: 'every', message: 'mine' }), undefined, { time: 0 });
     let t = 1;
     const ctx = { scriptCondition: () => closed(t, true) };
     expect(e.onTick('binance', 'BTCUSDT', tick(1, 2), ctx).map((f) => f.text)).toEqual(['mine']);

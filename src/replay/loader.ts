@@ -12,6 +12,9 @@ export interface ReplayFeed {
   context: ChartContext;
 }
 
+/** Initial loads started by any chart, so two loads never share an id. */
+let loads = 0;
+
 const contextKey = (c: ChartContext) => `${c.ticker}|${c.period.type}|${c.period.span}`;
 
 /**
@@ -32,6 +35,11 @@ export class SwitchingLoader implements DataLoader {
   private readonly exitListeners = new Set<() => void>();
 
   constructor(private readonly live: DataLoader) {}
+
+  /** Changes on every initial load: a new symbol, timeframe or reload. A reconnect keeps it. */
+  get loadId(): number {
+    return this.generation;
+  }
 
   get replaying(): boolean {
     return this.feed !== null;
@@ -87,7 +95,7 @@ export class SwitchingLoader implements DataLoader {
   getBars(params: DataLoaderGetBarsParams): void | Promise<void> {
     const context: ChartContext = { ticker: params.symbol.ticker, period: params.period };
     if (params.type === 'init') {
-      this.generation += 1;
+      this.generation = ++loads;
       if (this.feed && contextKey(this.feed.context) !== contextKey(context)) {
         this.exitReplay();
         for (const l of this.exitListeners) l();
