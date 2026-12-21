@@ -452,11 +452,13 @@ export function createFeatures(deps: FeatureDeps): Features {
         scriptConditions: () => main.scripts()?.alertConditions() ?? [],
         createScript: (c, frequency, message) => {
           const info = main.info();
-          const closed = main.scripts()?.closedCondition(c.scriptId, c.title, c.index);
+          const load = main.loader().loadId;
+          // While a load is under way the script still holds the old bars; the first check after it notes the baseline.
+          const closed = load === null ? null : main.scripts()?.closedCondition(c.scriptId, c.title, c.index);
           engine.add(
             { source: info.source, symbol: info.symbol, kind: 'script', condition: 'crosses', frequency, script: { id: c.scriptId, title: c.title, index: c.index }, ...(message ? { message } : {}) },
             undefined,
-            closed ? { time: closed.time, load: main.loader().loadId } : undefined,
+            closed && load !== null ? { time: closed.time, load } : undefined,
           );
           void ensureNotificationPermission();
         },

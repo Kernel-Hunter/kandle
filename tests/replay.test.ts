@@ -85,6 +85,25 @@ function fakeLive() {
 }
 
 describe('SwitchingLoader', () => {
+  it('has a load id only while the chart shows that load', () => {
+    const { live, pending } = fakeLive();
+    const loader = new SwitchingLoader(live);
+    const load = (type: 'init' | 'forward') =>
+      loader.getBars({ type, timestamp: null, symbol: { ticker: 'BTCUSDT', pricePrecision: 2, volumePrecision: 2 }, period: { type: 'hour', span: 1 }, callback: () => undefined } as Parameters<SwitchingLoader['getBars']>[0]);
+    expect(loader.loadId).toBeNull();
+    load('init');
+    expect(loader.loadId).toBeNull();
+    pending.at(-1)!.callback([], false);
+    const first = loader.loadId;
+    expect(first).toEqual(expect.any(Number));
+    load('forward');
+    expect(loader.loadId).toBe(first);
+    load('init');
+    expect(loader.loadId).toBeNull();
+    pending.at(-1)!.callback([], false);
+    expect(loader.loadId).not.toBe(first);
+  });
+
   it('passes through to the live loader', () => {
     const { live, pending } = fakeLive();
     const loader = new SwitchingLoader(live);

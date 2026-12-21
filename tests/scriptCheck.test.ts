@@ -18,7 +18,8 @@ const bars = (n: number, start = T0, step = HOUR): KLineData[] =>
 /** A chart pane with its own data and scripts. */
 function pane(index: number, symbol: string) {
   let data = bars(3);
-  let loadId = index;
+  let loadId: number | null = index;
+  let loads = index;
   const calcs = new Map<string, (d: KLineData[]) => unknown>();
   const chart = {
     getDataList: () => data,
@@ -54,16 +55,15 @@ function pane(index: number, symbol: string) {
       data = typeof next === 'number' ? bars(next) : next;
       for (const calc of calcs.values()) calc(data);
     },
-    /** A new initial load whose bars have not arrived: the chart is empty, the script still holds the old ones. */
+    /** A new initial load whose bars have not arrived: the chart still shows the old ones. */
     startLoad() {
-      loadId += 100;
-      data = [];
+      loadId = null;
     },
     /** A new initial load: another timeframe or symbol. */
     load(next: KLineData[], nextSymbol?: string): void {
       if (nextSymbol) state.symbol = nextSymbol;
-      loadId += 100;
       state.show(next);
+      loadId = loads += 100;
     },
   };
   return state satisfies ScriptPane & Record<string, unknown>;

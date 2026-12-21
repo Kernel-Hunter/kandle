@@ -10,7 +10,7 @@ export interface ScriptPane {
   readonly index: number;
   info(): { source: string; symbol: string; timeframe: TimeframeId };
   chart(): { getDataList(): KLineData[]; getSymbol(): { pricePrecision?: number } | null | undefined };
-  loader(): { readonly loadId: number };
+  loader(): { readonly loadId: number | null };
   scripts(): ScriptManager | null;
 }
 
@@ -29,6 +29,7 @@ export function scriptCondition(alert: Alert, pane: ScriptPane, panes: readonly 
   });
   if (!ref || !scripts || owner?.index !== pane.index) return null;
   const load = pane.loader().loadId;
+  if (load === null) return null;
   // Only bars missed on the same load are caught up; after a new one the past stays quiet.
   const after = seen?.load === load ? seen.time : undefined;
   let closed;
@@ -40,8 +41,5 @@ export function scriptCondition(alert: Alert, pane: ScriptPane, panes: readonly 
     const context = symbolContext(symbol, getTimeframe(timeframe)!.ms, chart.getSymbol()?.pricePrecision ?? 2, source);
     closed = scripts.closedConditionOn({ index: pane.index, bars: chart.getDataList(), symbol: context }, ref.id, ref.title, ref.index, after);
   }
-  // Right after a new load starts the script can still hold the previous bars; wait for it to
-  // have run on the ones the chart shows.
-  if (!closed || closed.time !== pane.chart().getDataList().at(-2)?.timestamp) return null;
-  return { ...closed, load };
+  return closed && { ...closed, load };
 }

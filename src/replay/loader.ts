@@ -28,6 +28,8 @@ const contextKey = (c: ChartContext) => `${c.ticker}|${c.period.type}|${c.period
  */
 export class SwitchingLoader implements DataLoader {
   private generation = 0;
+  /** The generation whose first page is on the chart. */
+  private arrived = 0;
   private feed: ReplayFeed | null = null;
   private replayPush: ((bar: KLineData) => void) | null = null;
   private readonly contextListeners = new Set<(c: ChartContext) => void>();
@@ -36,9 +38,12 @@ export class SwitchingLoader implements DataLoader {
 
   constructor(private readonly live: DataLoader) {}
 
-  /** Changes on every initial load: a new symbol, timeframe or reload. A reconnect keeps it. */
-  get loadId(): number {
-    return this.generation;
+  /**
+   * Changes on every initial load: a new symbol, timeframe or reload. A reconnect keeps it.
+   * Null until that load's bars are on the chart, which keeps showing the old ones meanwhile.
+   */
+  get loadId(): number | null {
+    return this.generation > 0 && this.arrived === this.generation ? this.generation : null;
   }
 
   get replaying(): boolean {
@@ -108,6 +113,7 @@ export class SwitchingLoader implements DataLoader {
       ...params,
       callback: (data, more) => {
         if (generation !== this.generation) return;
+        if (params.type === 'init') this.arrived = generation;
         callback(data, more);
         if (params.type === 'init') for (const l of this.loadListeners) l(context, data.length);
       },
