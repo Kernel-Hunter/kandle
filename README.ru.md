@@ -1,5 +1,7 @@
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Português (Brasil)](README.pt-BR.md) | **Русский** | [Deutsch](README.de.md) | [Français](README.fr.md) | [العربية](README.ar.md)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-kernel-hunter-kandle-ea7fb3ab/badge.svg)](https://www.tensorblock.co/mcp/servers/github-kernel-hunter-kandle-ea7fb3ab)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png">
   <img alt="Kandle: бесплатные графики с открытым кодом прямо в браузере, которые ваш ИИ-агент может читать и на которых может рисовать" src="docs/readme/banner-light.png">
