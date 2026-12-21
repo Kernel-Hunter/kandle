@@ -40,5 +40,8 @@ export function scriptCondition(alert: Alert, pane: ScriptPane, panes: readonly 
     const context = symbolContext(symbol, getTimeframe(timeframe)!.ms, chart.getSymbol()?.pricePrecision ?? 2, source);
     closed = scripts.closedConditionOn({ index: pane.index, bars: chart.getDataList(), symbol: context }, ref.id, ref.title, ref.index, after);
   }
-  return closed && { ...closed, load };
+  // Right after a new load starts the script can still hold the previous bars; wait for it to
+  // have run on the ones the chart shows.
+  if (!closed || closed.time !== pane.chart().getDataList().at(-2)?.timestamp) return null;
+  return { ...closed, load };
 }

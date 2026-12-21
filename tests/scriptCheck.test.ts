@@ -54,6 +54,11 @@ function pane(index: number, symbol: string) {
       data = typeof next === 'number' ? bars(next) : next;
       for (const calc of calcs.values()) calc(data);
     },
+    /** A new initial load whose bars have not arrived: the chart is empty, the script still holds the old ones. */
+    startLoad() {
+      loadId += 100;
+      data = [];
+    },
     /** A new initial load: another timeframe or symbol. */
     load(next: KLineData[], nextSymbol?: string): void {
       if (nextSymbol) state.symbol = nextSymbol;
@@ -70,10 +75,9 @@ function setup(source: string, title: string, index = 0) {
   expect(res.error).toBeUndefined();
   const engine = new AlertEngine(new MemoryStorage());
   const panes: ScriptPane[] = [main];
-  /** What a live update on `p` fires. */
+  /** What the script check of a chart's live update fires. */
   const check = (p: ScriptPane = main) => {
-    const last = p.chart().getDataList().at(-1)!;
-    const tick = { time: last.timestamp, price: last.close, high: last.high, low: last.low };
+    const tick = { time: T0, price: 1, high: 1, low: 1 };
     return engine.onTick('binance', p.info().symbol, tick, { scriptCondition: (a, seen) => scriptCondition(a, p, panes, seen) }, ['script']).map((f) => f.text);
   };
   engine.add({ source: 'binance', symbol: 'BTCUSDT', kind: 'script', condition: 'crosses', frequency: 'every', script: { id: res.id!, title, index } });
@@ -92,6 +96,16 @@ describe('a timeframe switch', () => {
     expect(check()).toEqual([]);
     main.show(bars(6, T0 - 100 * HOUR, 4 * HOUR));
     expect(check()).toEqual(['Always']);
+  });
+
+  it('takes no baseline from the old bars while the new ones load', () => {
+    const { main, check } = setup(ALWAYS, 'Always');
+    check();
+    main.startLoad();
+    // The delayed check queued by the old stream runs now.
+    check();
+    main.show(bars(9, T0 + 10 * HOUR, HOUR / 60));
+    expect(check()).toEqual([]);
   });
 
   it('does not report the same bar again after switching back', () => {
