@@ -30,7 +30,10 @@ export interface IndicatorRef {
   id?: string;
 }
 
-/** An alertcondition() call of a script on the chart, found again by script id and title. */
+/** ScriptRef index of a strategy's order fills; alertcondition() calls count from 0. */
+export const ORDER_FILLS_INDEX = -1;
+
+/** An alertcondition() call or a strategy's order fills, found again by script id and title. */
 export interface ScriptRef {
   id: string;
   title: string;
@@ -433,7 +436,9 @@ export class AlertEngine {
     alert.triggeredAt = this.now();
     alert.lastBar = cond.time;
     if (alert.frequency === 'once') alert.active = false;
-    const text = alert.message || (cond.message ? `${cond.title}: ${cond.message}` : cond.title);
+    let text = alert.message || (cond.message ? `${cond.title}: ${cond.message}` : cond.title);
+    // A custom message names a fill alert; it must not hide what was bought or sold.
+    if (alert.message && alert.script?.index === ORDER_FILLS_INDEX) text = `${alert.message}: ${cond.message}`;
     return { alert: { ...alert }, value: NaN, level: NaN, text };
   }
 

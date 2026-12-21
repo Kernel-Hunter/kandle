@@ -9,6 +9,7 @@ import { registerScriptIndicator, scriptIndicator, tradesIndicator, SCRIPT_INDIC
 import { backtestSummary, type BacktestJson } from './backtestJson';
 import { MAX_SCRIPTS, MAX_SCRIPT_LENGTH, type ScriptRecord } from './persist';
 import type { Fill, StrategyConfig } from './strategy';
+import { ORDER_FILLS_INDEX } from '../alerts/engine';
 import { STRATEGY_KEYS, parseStrategyPatch, type StrategyOverrides, type StrategyPatch } from './strategySettings';
 
 export { sanitizeScripts, MAX_SCRIPTS, MAX_SCRIPT_LENGTH, type ScriptRecord } from './persist';
@@ -30,8 +31,6 @@ export interface RunScriptResult {
   detail?: ScriptErrorInfo;
 }
 
-/** Index of a strategy's "Order fills" condition; alertcondition() calls count from 0. */
-export const ORDER_FILLS_INDEX = -1;
 const ORDER_FILLS_TITLE = 'Order fills';
 
 const short = (v: number) => Number(v.toPrecision(8));

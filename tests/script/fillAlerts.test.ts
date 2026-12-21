@@ -1,7 +1,7 @@
 import type { KLineData } from 'klinecharts';
 import { describe, expect, it, vi } from 'vitest';
-import { AlertEngine } from '../../src/alerts/engine';
-import { ORDER_FILLS_INDEX, ScriptManager, type ScriptHost } from '../../src/script/manager';
+import { AlertEngine, ORDER_FILLS_INDEX } from '../../src/alerts/engine';
+import { ScriptManager, type ScriptHost } from '../../src/script/manager';
 import { symbolContext } from '../../src/script/render';
 import { MemoryStorage } from '../../src/store/layout';
 
@@ -115,5 +115,18 @@ describe('order fill alerts', () => {
       }
     }
     expect(fired).toEqual(['Demo: entry buy 1 at 103.5 (L)', 'Demo: exit sell 1 at 105.5 (S); entry sell 1 at 105.5 (S)']);
+  });
+
+  it('keep the fills in the text when the alert has its own message', () => {
+    const { manager, id, show } = chartWith(STRATEGY);
+    const engine = new AlertEngine(new MemoryStorage());
+    const script = { id, title: 'Order fills', index: ORDER_FILLS_INDEX };
+    const closed = () => manager.closedCondition(script.id, script.title, script.index);
+    show(5);
+    engine.add({ source: 'binance', symbol: 'BTCUSDT', kind: 'script', condition: 'crosses', frequency: 'once', script, message: 'BTC bot' }, undefined, closed()?.time);
+    show(6);
+    const tick = { time: CANDLES[5].timestamp, price: 1, high: 1, low: 1 };
+    const fired = engine.onTick('binance', 'BTCUSDT', tick, { scriptCondition: closed }, ['script']);
+    expect(fired.map((f) => f.text)).toEqual(['BTC bot: entry buy 1 at 103.5 (L)']);
   });
 });
