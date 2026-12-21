@@ -46,7 +46,7 @@ function pane(index: number, symbol: string) {
     index,
     scripts: () => scripts,
     manager: scripts,
-    info: () => ({ source: 'binance', symbol: state.symbol, timeframe: '1h' }),
+    info: () => ({ source: 'binance', symbol: state.symbol, timeframe: '1h' as const }),
     chart: () => chart,
     loader: () => ({ loadId }),
     /** New data on the same stream: live bars, or the ones replayed after a reconnect. */
