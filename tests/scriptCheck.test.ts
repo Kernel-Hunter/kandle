@@ -121,6 +121,15 @@ describe('bars missed while disconnected', () => {
     expect(check()).toEqual(['Demo: entry buy 1 at 103.5 (L); exit sell 1 at 105.5 (Close)']);
   });
 
+  it('name only the latest fills when there are many', () => {
+    const { main, check } = setup('strategy("Demo", overlay = true)\nif bar_index % 2 == 0\n    strategy.entry("L", strategy.long)\nif bar_index % 2 == 1\n    strategy.close("L")', 'Order fills', ORDER_FILLS_INDEX);
+    check();
+    main.show(12);
+    const [text] = check();
+    expect(text).toMatch(/^Demo: 3 earlier fills; /);
+    expect(text.split('; ')).toHaveLength(7);
+  });
+
   it('are not looked for after a new load', () => {
     const { main, check } = setup(AT_105, 'Hit');
     check();

@@ -11,9 +11,12 @@ export interface ScriptPane {
   scripts(): ScriptManager | null;
 }
 
-export function scriptCondition(alert: Alert, pane: ScriptPane, _main: ScriptPane, _seen?: ClosedMark): ReturnType<NonNullable<TickContext['scriptCondition']>> {
+export function scriptCondition(alert: Alert, pane: ScriptPane, _main: ScriptPane, seen?: ClosedMark): ReturnType<NonNullable<TickContext['scriptCondition']>> {
   const ref = alert.script;
   const scripts = pane.scripts();
-  const closed = ref && scripts ? scripts.closedCondition(ref.id, ref.title, ref.index) : null;
-  return closed && { ...closed, load: pane.loader().loadId };
+  const load = pane.loader().loadId;
+  // Only bars missed on the same load are caught up; after a new one the past stays quiet.
+  const after = seen?.load === load ? seen.time : undefined;
+  const closed = ref && scripts ? scripts.closedCondition(ref.id, ref.title, ref.index, after) : null;
+  return closed && { ...closed, load };
 }

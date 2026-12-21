@@ -34,6 +34,8 @@ export interface RunScriptResult {
 const ORDER_FILLS_TITLE = 'Order fills';
 
 const short = (v: number) => Number(v.toPrecision(8));
+/** Most fills one alert spells out; a long disconnect can cover many. */
+const MAX_LISTED_FILLS = 6;
 
 function describeFill(f: Fill): string {
   return `${f.kind} ${f.side > 0 ? 'buy' : 'sell'} ${short(f.qty)} at ${short(f.price)} (${f.label})`;
@@ -128,6 +130,31 @@ function changedSettings(overrides: StrategyOverrides): string[] {
 
 let counter = 0;
 const newId = () => `s${Date.now().toString(36)}${(counter++).toString(36)}`;
+
+/** ScriptManager.closedCondition() for one engine. */
+function closedOn(engine: ScriptEngine, title: string, index: number, after?: number): ClosedCondition | null {
+  const count = engine.barCount;
+  if (engine.lastError || count < 2) return null;
+  const last = count - 2;
+  let first = last;
+  if (after !== undefined) while (first > 0 && engine.bars.time[first - 1] > after) first--;
+  const time = engine.bars.time[last];
+  if (index === ORDER_FILLS_INDEX) {
+    const report = engine.strategy;
+    if (!report) return null;
+    const fills = report.fills.filter((f) => f.bar >= first && f.bar <= last);
+    const listed = fills.slice(-MAX_LISTED_FILLS).map(describeFill);
+    const earlier = fills.length - listed.length;
+    if (earlier > 0) listed.unshift(`${earlier} earlier fills`);
+    return { time, met: fills.length > 0, title: engine.meta.shortTitle, message: listed.join('; ') };
+  }
+  const matches = engine.outputs.alertConditions.filter((c) => c.title === title);
+  const cond = matches.find((c) => c.index === index) ?? matches[0];
+  if (!cond) return null;
+  let met = false;
+  for (let bar = first; bar <= last && !met; bar++) met = cond.values[bar] === true;
+  return { time, met, title: cond.title, message: cond.message };
+}
 
 export class ScriptManager {
   private items: Item[] = [];
@@ -247,30 +274,15 @@ export class ScriptManager {
 
   /**
    * The condition `title` of script `id` on the last bar that has closed (the one before the
-   * forming bar), or null when the script, the condition or two bars are missing. After the
-   * script is edited the title finds the condition again even if its position changed; `index`
-   * only tells apart conditions that share a title. ORDER_FILLS_INDEX asks a strategy for the
-   * orders that filled on that bar.
+   * forming bar), or null when the script, the condition or two bars are missing. With `after`,
+   * the bars that closed since that bar time count too, such as ones replayed after a reconnect.
+   * After the script is edited the title finds the condition again even if its position changed;
+   * `index` only tells apart conditions that share a title. ORDER_FILLS_INDEX asks a strategy for
+   * the orders that filled on those bars.
    */
-  closedCondition(id: string, title: string, index: number): ClosedCondition | null {
+  closedCondition(id: string, title: string, index: number, after?: number): ClosedCondition | null {
     const item = this.items.find((i) => i.id === id);
-    if (!item || item.engine.lastError) return null;
-    if (index === ORDER_FILLS_INDEX) return this.closedFills(item);
-    const matches = item.engine.outputs.alertConditions.filter((c) => c.title === title);
-    const cond = matches.find((c) => c.index === index) ?? matches[0];
-    const count = item.engine.barCount;
-    if (!cond || count < 2) return null;
-    const bar = count - 2;
-    return { time: item.engine.bars.time[bar], met: cond.values[bar] === true, title: cond.title, message: cond.message };
-  }
-
-  private closedFills(item: Item): ClosedCondition | null {
-    const report = item.engine.strategy;
-    const count = item.engine.barCount;
-    if (!report || count < 2) return null;
-    const bar = count - 2;
-    const message = report.fills.filter((f) => f.bar === bar).map(describeFill).join('; ');
-    return { time: item.engine.bars.time[bar], met: message !== '', title: item.engine.meta.shortTitle, message };
+    return item ? closedOn(item.engine, title, index, after) : null;
   }
 
   /** Last non-na value of each plot, for automation results. */
