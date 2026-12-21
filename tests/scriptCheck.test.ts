@@ -55,8 +55,8 @@ function pane(index: number, symbol: string) {
       for (const calc of calcs.values()) calc(data);
     },
     /** A new initial load: another timeframe or symbol. */
-    load(next: KLineData[], nextSymbol = state.symbol) {
-      state.symbol = nextSymbol;
+    load(next: KLineData[], nextSymbol?: string): void {
+      if (nextSymbol) state.symbol = nextSymbol;
       loadId += 100;
       state.show(next);
     },

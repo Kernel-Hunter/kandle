@@ -456,7 +456,7 @@ export function createFeatures(deps: FeatureDeps): Features {
           engine.add(
             { source: info.source, symbol: info.symbol, kind: 'script', condition: 'crosses', frequency, script: { id: c.scriptId, title: c.title, index: c.index }, ...(message ? { message } : {}) },
             undefined,
-            closed && { time: closed.time, load: main.loader().loadId },
+            closed ? { time: closed.time, load: main.loader().loadId } : undefined,
           );
           void ensureNotificationPermission();
         },

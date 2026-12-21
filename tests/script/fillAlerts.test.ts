@@ -104,7 +104,7 @@ describe('order fill alerts', () => {
     const script = { id, title: 'Order fills', index: ORDER_FILLS_INDEX };
     const closed = () => manager.closedCondition(script.id, script.title, script.index);
     show(3);
-    engine.add({ source: 'binance', symbol: 'BTCUSDT', kind: 'script', condition: 'crosses', frequency: 'every', script }, undefined, closed()?.time);
+    engine.add({ source: 'binance', symbol: 'BTCUSDT', kind: 'script', condition: 'crosses', frequency: 'every', script }, undefined, closed() ?? undefined);
     const fired: string[] = [];
     for (let n = 3; n <= CANDLES.length; n++) {
       show(n);
@@ -123,7 +123,7 @@ describe('order fill alerts', () => {
     const script = { id, title: 'Order fills', index: ORDER_FILLS_INDEX };
     const closed = () => manager.closedCondition(script.id, script.title, script.index);
     show(5);
-    engine.add({ source: 'binance', symbol: 'BTCUSDT', kind: 'script', condition: 'crosses', frequency: 'once', script, message: 'BTC bot' }, undefined, closed()?.time);
+    engine.add({ source: 'binance', symbol: 'BTCUSDT', kind: 'script', condition: 'crosses', frequency: 'once', script, message: 'BTC bot' }, undefined, closed() ?? undefined);
     show(6);
     const tick = { time: CANDLES[5].timestamp, price: 1, high: 1, low: 1 };
     const fired = engine.onTick('binance', 'BTCUSDT', tick, { scriptCondition: closed }, ['script']);
