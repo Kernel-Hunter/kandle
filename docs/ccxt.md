@@ -43,9 +43,15 @@ The chart does not call this before loading a symbol. Built-in sources already n
 
 `type: "spot"` and `type: "swap"` are both listed. `active: false` is skipped. A missing `type` is kept and labelled as a perpetual, which is what a swap-only list already showed. Other types are skipped. Optional `pricePrecision` / `tickSize` and `volumePrecision` / `stepSize` set the price scale. Without them the chart uses 2 and 4 decimals.
 
-If spot and swap already use different symbols (`ETH/USDT` and `ETH/USDT:USDT`), both are kept. If they share one symbol, the swap keeps it so an existing perpetual URL still matches, and the spot symbol becomes `BTC-USDT:spot`. Search shows `BTC/USDT spot` and `BTC/USDT perpetual`.
+If spot and swap already use different symbols (`ETH/USDT` and `ETH/USDT:USDT`), both are kept. If they share one symbol, the swap keeps it so an existing perpetual URL still matches, and the spot symbol becomes `BTC-USDT:spot`. Search shows `BTC/USDT spot` and `BTC/USDT perpetual`. That `:spot` suffix is only for the chart, share links and search. `/ohlcv` and `/ticker` send the backend symbol (`BTC-USDT`) and `type=spot` or `type=swap`.
 
-`GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&timeframe=5m&limit=500&since=<ms>&until=<ms>`
+`type` is `spot` or `swap`. A markets row with no `type` is requested as `swap`.
+
+`GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&type=swap&timeframe=5m&limit=500&since=<ms>&until=<ms>`
+
+Spot candles for a shared symbol use the same backend symbol with `type=spot`:
+
+`GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&type=spot&timeframe=5m&limit=500`
 
 ```json
 {"exchange": "blofin", "symbol": "BTC-USDT", "timeframe": "5m", "ohlcv": [[1735689600000, 46100, 46200, 46050, 46150, 12.5]]}
@@ -62,7 +68,9 @@ The latest page omits `since` and `until` and should be the most recent `limit` 
 
 An empty list means there is no older history.
 
-`GET {base}/ticker?exchange=blofin&symbol=BTC-USDT`
+`GET {base}/ticker?exchange=blofin&symbol=BTC-USDT&type=swap`
+
+The spot ticker for that shared symbol is `GET {base}/ticker?exchange=blofin&symbol=BTC-USDT&type=spot`.
 
 ```json
 {"exchange": "blofin", "symbol": "BTC-USDT", "last": 46150.0, "bid": 46149.5, "ask": 46150.5, "timestamp": 1735689660000}

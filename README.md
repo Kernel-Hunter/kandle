@@ -317,7 +317,7 @@ Kandle has no server of its own. Blofin, MEXC, Hyperliquid and any other CCXT ex
 ?symbol=BTC-USDT&source=ccxt&exchange=kucoin&tf=5m
 ```
 
-`BTC/USDT` and `BTCUSDT` both open `BTC-USDT`. Scrolling left loads older bars. The latest bar is polled every few seconds, and that poll stops when the symbol or timeframe changes. `ccxt` with no `exchange` is Blofin. `exchange=kucoin` (or any other safe CCXT id) is stored as `ccxt:kucoin`. Spot and perpetual markets are both listed; when they share a symbol the perpetual keeps it and the spot is `BTC-USDT:spot`. Share links, `?embed=1` and `kandle-mcp` (`set_symbol`, `set_timeframe`, `draw`, `screenshot`, `get_share_link`) use these sources like any other exchange. The wire format for an embed that already contains entry, stop, target and invalidation lines is in [docs/ccxt.md](docs/ccxt.md).
+`BTC/USDT` and `BTCUSDT` both open `BTC-USDT`. Scrolling left loads older bars. The latest bar is polled every few seconds, and that poll stops when the symbol or timeframe changes. `ccxt` with no `exchange` is Blofin. `exchange=kucoin` (or any other safe CCXT id) is stored as `ccxt:kucoin`. Spot and perpetual markets are both listed; when they share a symbol the perpetual keeps it and the spot is `BTC-USDT:spot`. Candle and ticker requests send the backend symbol and `type=spot` or `type=swap`. Share links, `?embed=1` and `kandle-mcp` (`set_symbol`, `set_timeframe`, `draw`, `screenshot`, `get_share_link`) use these sources like any other exchange. The wire format for an embed that already contains entry, stop, target and invalidation lines is in [docs/ccxt.md](docs/ccxt.md).
 
 Free keys:
 
