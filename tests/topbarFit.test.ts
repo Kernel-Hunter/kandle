@@ -51,7 +51,8 @@ describe('planTopbar', () => {
     const plan = planTopbar({ ...PHONE, available });
     expect(plan.compactTimeframes).toBe(true);
     expect(plan.overflow).not.toContain('indicators');
-    expect(plan.overflow).toEqual(TOPBAR_STEPS.filter((s) => s !== 'timeframes' && s !== 'indicators'));
+    // 'install' is left out of the measurements: its button is hidden until the browser offers.
+    expect(plan.overflow).toEqual(TOPBAR_STEPS.filter((s) => s !== 'timeframes' && s !== 'indicators' && s !== 'install'));
   });
 
   it('counts the More button once', () => {

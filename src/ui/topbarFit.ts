@@ -5,7 +5,7 @@ import { h } from './dom';
  * moves a button into the More menu; 'timeframes' swaps the row of timeframe buttons for a
  * dropdown. Hiding the button labels comes before all of them.
  */
-export const TOPBAR_STEPS = ['shortcuts', 'image', 'share', 'theme', 'data', 'agent', 'layout', 'replay', 'compare', 'scripts', 'alerts', 'watchlist', 'timeframes', 'chartType', 'indicators'] as const;
+export const TOPBAR_STEPS = ['install', 'shortcuts', 'image', 'share', 'theme', 'data', 'agent', 'layout', 'replay', 'compare', 'scripts', 'alerts', 'watchlist', 'timeframes', 'chartType', 'indicators'] as const;
 export type TopbarStep = (typeof TOPBAR_STEPS)[number];
 export type TopbarItemId = Exclude<TopbarStep, 'timeframes'>;
 
@@ -145,7 +145,8 @@ export function createTopbarFit(options: TopbarFitOptions): TopbarFit {
     bar.classList.add('tb-icons');
     const iconsOnly = contentWidth();
     const widths: TopbarSizes['items'] = {};
-    for (const item of items) widths[item.id] = outerWidth(item.el);
+    // A hidden button takes no room and gets no row in the menu.
+    for (const item of items) if (!item.el.hidden) widths[item.id] = outerWidth(item.el);
     const row = outerWidth(options.timeframes);
     bar.classList.add('tb-tf-compact');
     const dropdown = outerWidth(options.timeframeSelect);

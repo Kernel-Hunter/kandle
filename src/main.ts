@@ -1,5 +1,6 @@
 import './styles.css';
 import { App } from './app';
+import { createInstaller } from './install';
 import { APP } from './config';
 import { ShareError, decodeShareHash, isShareHash } from './share/codec';
 import { isReadableLink, parseReadableLink, withoutReadableParams } from './share/readable';
@@ -68,10 +69,11 @@ if (embed.embed) {
   showFramed(root);
 } else {
   const storage = browserStorage();
+  const installer = createInstaller();
   openLink(storage)
     .then(async ({ view, error }) => {
       const first = shouldShowWelcome(storage, { linked: !!view || isReadableLink(window.location.search), layoutSaved: storage.getItem(`${APP.id}:layout`) !== null });
-      const app = new App(root, view?.storage ?? storage, view);
+      const app = new App(root, view?.storage ?? storage, view, installer);
       await app.start();
       if (first) showWelcome(root, storage);
       // A shared view uses its own temporary storage; the prompt keeps its record in the real one.

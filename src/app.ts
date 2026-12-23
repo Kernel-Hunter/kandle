@@ -35,6 +35,7 @@ import type { ScriptPanel } from './ui/scriptPanel';
 import type { SharedView } from './share/view';
 import { createKeyCover, keyGate } from './share/keyGate';
 import { createUpdateBanner } from './update';
+import { bindInstallButton, type Installer } from './install';
 import { CompareController, type CompareReport } from './compare/controller';
 import { createComparePanel, type ComparePanel } from './compare/panel';
 import { MAX_COMPARE, type CompareSymbol } from './compare/series';
@@ -127,6 +128,7 @@ export class App {
     private readonly storage: KeyValueStorage,
     /** A chart opened from a share link; `storage` is then its temporary storage. */
     private readonly shared: SharedView | null = null,
+    private readonly installer: Installer | null = null,
   ) {
     this.store = new LayoutStore(storage);
     this.layout = this.store.loadLayout();
@@ -265,6 +267,12 @@ export class App {
     );
     const imageBtn = h('button', { class: 'icon-btn', dataset: { action: 'image' }, title: 'Save chart image', 'aria-label': 'Save chart image', html: ICONS.camera, onclick: () => this.saveImage() });
     const helpBtn = h('button', { class: 'icon-btn', title: 'Keyboard shortcuts (?)', 'aria-label': 'Keyboard shortcuts', html: ICONS.keyboard, onclick: () => this.helpModal.open() });
+    const installBtn = h(
+      'button',
+      { class: 'tb-btn', dataset: { action: 'install' }, title: `Install ${APP.name} as an app`, hidden: true },
+      h('span', { html: ICONS.install }),
+      h('span', { class: 'tb-label' }, 'Install app'),
+    );
     const topbar = h(
       'header',
       { class: 'topbar' },
@@ -279,6 +287,7 @@ export class App {
       this.el.price,
       this.el.status,
       imageBtn,
+      installBtn,
       helpBtn,
       this.el.themeBtn,
     );
@@ -291,7 +300,9 @@ export class App {
       { id: 'image', el: imageBtn },
       { id: 'shortcuts', el: helpBtn },
       { id: 'theme', el: this.el.themeBtn },
+      { id: 'install', el: installBtn },
     );
+    if (this.installer) bindInstallButton(installBtn, this.installer, () => this.topbar.schedule());
 
     this.renderDrawbar();
     const workspace = h('main', { class: 'workspace' }, this.el.drawbar, h('div', { class: 'chart-wrap' }, this.el.chart, this.el.loading, this.keyCover.el));

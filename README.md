@@ -41,6 +41,8 @@
 
 Open **[kernel-hunter.github.io/kandle](https://kernel-hunter.github.io/kandle/)**. There is nothing to install, and live crypto data from five exchanges works without a key. Type any letter to search for a symbol, press `/` for indicators and `Alt+S` for the script editor.
 
+To open Kandle in its own window, install it from the browser: click **Install app** in the top bar (Chrome and Edge), or use **File, Add to Dock** in Safari and **Add to Home Screen** on a phone. It is the same web app, with its own icon, and it still needs a connection.
+
 To run your own copy, see [Run it locally](#run-it-locally).
 
 ## Use it with your AI agent
@@ -758,8 +760,7 @@ To add an exchange, implement the `DataSource` interface in `src/data/types.ts` 
 
 ## Roadmap
 
-- Desktop app for macOS, Windows, and Linux.
-- Larger CSV imports stored in IndexedDB.
+- A native desktop app for macOS, Windows, and Linux.
 
 ## FAQ
 
