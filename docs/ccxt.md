@@ -59,7 +59,7 @@ Spot candles for a shared symbol use the same backend symbol with `type=spot`:
 
 Rows are `[timestamp_ms, open, high, low, close, volume]`, sorted ascending. Duplicate timestamps keep the later row.
 
-Timeframes sent to the API are `1m`, `5m`, `15m`, `1h`, `4h`, `1d`, `1w`. In Kandle the ids are `1m`, `5m`, `15m`, `1h`, `4h`, `1D`, `1W` (the buttons read 1H, 4H, 1D, 1W).
+Timeframes sent to the API are `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w`. In Kandle the ids are `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1D`, `1W` (the buttons read 1H, 4H, 1D, 1W).
 
 The latest page omits `since` and `until` and should be the most recent `limit` bars (at most 500). Scrolling left asks for the previous page:
 
@@ -86,16 +86,16 @@ Readable links (no drawings):
 
 ```
 ?symbol=BTC-USDT&source=blofin&tf=5m
-?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=15m
+?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=30m
 ?symbol=BTC/USDT&source=hyperliquid&tf=1H
 ?symbol=BTC-USDT&source=ccxt&exchange=kucoin&tf=5m
 ```
 
 `source=ccxt` with no `exchange`, or with `exchange=blofin`, opens Blofin. `exchange=mexc` and `exchange=hyperliquid` open those built-in sources. Any other safe id, such as `kucoin`, is stored as `ccxt:kucoin` in the chart and in share links. `exchange` is only applied when `source=ccxt`. A value with a space, a slash, or other punctuation is rejected. `BTC/USDT`, `BTC_USDT` and `BTCUSDT` become `BTC-USDT`.
 
-`tf` accepts the id or the button label in any case: `1h`, `1H`, `1d`, `1D`, `1w`, `1W`.
+`tf` accepts the id or the button label in any case: `30m`, `1h`, `1H`, `1d`, `1D`, `1w`, `1W`.
 
-Agents use `kandle-mcp` the same way. `set_symbol` `exchange` is a built-in source id, or `ccxt:<id>` such as `ccxt:kucoin`. `draw`, `screenshot` and `get_share_link` (with `embed: true`) work on these sources the same way as on Binance. These sources need no key, including inside `?embed=1`. The chart still needs your CCXT HTTP backend.
+Agents use `kandle-mcp` the same way. `set_symbol` `exchange` is a built-in source id, or `ccxt:<id>` such as `ccxt:kucoin`. `set_timeframe` accepts `30m`. `draw`, `screenshot` and `get_share_link` (with `embed: true`) work on these sources the same way as on Binance. These sources need no key, including inside `?embed=1`. The chart still needs your CCXT HTTP backend.
 
 ## Embed a chart that already has levels
 
@@ -114,7 +114,7 @@ The JSON is format version 1:
 | `v` | `1` |
 | `s` | Source id: `blofin`, `mexc`, `hyperliquid`, `ccxt`, or `ccxt:<exchange>` such as `ccxt:kucoin` |
 | `y` | Symbol, such as `BTC-USDT` |
-| `t` | Timeframe id: `1m`, `5m`, `15m`, `1h`, `4h`, `1D`, `1W` |
+| `t` | Timeframe id: `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1D`, `1W` |
 | `d` | Drawings. Each row is `[overlay, [time, price, ...], text]` |
 
 Overlay names:

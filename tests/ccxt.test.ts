@@ -99,6 +99,7 @@ describe('CCXT HTTP parsing', () => {
     ]);
     expect(parseCcxtTicker({ last: 46150, bid: 46149.5, ask: null, timestamp: 1_700_000_000_000 })).toEqual({ last: 46150, bid: 46149.5, timestamp: 1_700_000_000_000 });
     expect(ccxtTimeframe('15m')).toBe('15m');
+    expect(ccxtTimeframe('30m')).toBe('30m');
     expect(ccxtTimeframe('1D')).toBe('1d');
     expect(ccxtTimeframe('1W')).toBe('1w');
   });

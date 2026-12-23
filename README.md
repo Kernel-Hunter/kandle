@@ -313,7 +313,7 @@ Kandle has no server of its own. Blofin, MEXC, Hyperliquid and any other CCXT ex
 
 ```
 ?symbol=BTC-USDT&source=blofin&tf=5m
-?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=15m
+?symbol=BTC-USDT&source=ccxt&exchange=mexc&tf=30m
 ?symbol=BTC-USDT&source=ccxt&exchange=kucoin&tf=5m
 ```
 

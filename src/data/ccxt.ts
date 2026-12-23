@@ -42,6 +42,7 @@ const INTERVALS: Record<TimeframeId, string> = {
   '1m': '1m',
   '5m': '5m',
   '15m': '15m',
+  '30m': '30m',
   '1h': '1h',
   '4h': '4h',
   '1D': '1d',
@@ -496,7 +497,7 @@ export class CcxtSource implements DataSource {
   readonly id: string;
   readonly name: string;
   readonly exchange: string;
-  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
+  readonly timeframes: readonly TimeframeId[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'];
   readonly markets = ['crypto'] as const;
   readonly freshness = 'live' as const;
   readonly note: string;
