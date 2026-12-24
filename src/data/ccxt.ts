@@ -172,23 +172,35 @@ const CCXT_PATH_ORIGIN = 'https://ccxt.invalid';
 /**
  * Tab, LF, CR and other C0 controls, DEL, backslash, and their percent-encoded forms.
  * URL parsers drop tab, LF and CR, so `/%09/evil.example` would otherwise become `//evil.example`.
+ * Percent-decoding is repeated so a double-encoded value such as `%2509` is rejected too.
  */
 function hasUnsafeCcxtBaseChars(text: string): boolean {
-  if (/[\u0000-\u001F\u007F\\]/.test(text)) return true;
-  return /%(?:0[0-9A-Fa-f]|1[0-9A-Fa-f]|7[Ff]|5[Cc])/.test(text);
+  let current = text;
+  for (let i = 0; i < 4; i++) {
+    if (/[\u0000-\u001F\u007F\\]/.test(current)) return true;
+    if (/%(?:0[0-9A-Fa-f]|1[0-9A-Fa-f]|7[Ff]|5[Cc])/.test(current)) return true;
+    try {
+      const decoded = decodeURIComponent(current);
+      if (decoded === current) return false;
+      current = decoded;
+    } catch {
+      return false;
+    }
+  }
+  return /[\u0000-\u001F\u007F\\]/.test(current) || /%(?:0[0-9A-Fa-f]|1[0-9A-Fa-f]|7[Ff]|5[Cc])/.test(current);
 }
 
 /** A same-origin path, or null when URL resolution would leave the placeholder origin. */
 function sameOriginCcxtPath(text: string): string | null {
-  const path = (text.startsWith('/') ? text : `/${text}`).replace(/\/+$/, '');
-  if (!path.startsWith('/') || path.startsWith('//')) return null;
+  const input = text.startsWith('/') ? text : `/${text}`;
   try {
-    const url = new URL(path, CCXT_PATH_ORIGIN);
+    const url = new URL(input, CCXT_PATH_ORIGIN);
     if (url.origin !== CCXT_PATH_ORIGIN || url.username || url.password) return null;
+    const path = url.pathname.replace(/\/+$/, '');
+    return path.startsWith('/') && !path.startsWith('//') ? path : null;
   } catch {
     return null;
   }
-  return path;
 }
 
 /**

@@ -160,10 +160,21 @@ describe('CCXT HTTP parsing', () => {
     expect(normalizeCcxtBase('/\\evil.example')).toBeNull();
     expect(normalizeCcxtBase('/%5Cevil.example')).toBeNull();
     expect(ccxtApiBase('?ccxtApi=/\\evil.example', '')).toBe('/api/ccxt');
+    expect(ccxtApiBase('?ccxtApi=/%5Cevil.example', '')).toBe('/api/ccxt');
     expect(ccxtApiBase('?ccxtApi=//evil.example/ccxt', '')).toBe('/api/ccxt');
+    const extra = ['/\0/evil.example', '/%00/evil.example', '/\u007f/evil.example', '/%7F/evil.example', '/%7f/evil.example', '/%2509/evil.example'];
+    for (const value of extra) {
+      expect(normalizeCcxtBase(value)).toBeNull();
+      expect(ccxtApiBase(`?ccxtApi=${encodeURIComponent(value)}`, env)).toBe(env);
+      expect(ccxtApiBase(`?ccxtApi=${value}`, '')).toBe('/api/ccxt');
+    }
+    expect(normalizeCcxtBase('/..//evil.example')).toBeNull();
+    expect(ccxtApiBase('?ccxtApi=/..//evil.example', env)).toBe(env);
+    expect(ccxtApiBase('?ccxtApi=/..//evil.example', '')).toBe('/api/ccxt');
     expect(normalizeCcxtBase('/api/ccxt')).toBe('/api/ccxt');
     expect(normalizeCcxtBase('api/ccxt')).toBe('/api/ccxt');
     expect(normalizeCcxtBase('/custom/api/')).toBe('/custom/api');
+    expect(normalizeCcxtBase('/api/../ccxt')).toBe('/ccxt');
     expect(ccxtApiBase('?ccxtApi=/custom/api/', env)).toBe('/custom/api');
     expect(ccxtApiBase('?ccxtApi=api/ccxt', '')).toBe('/api/ccxt');
   });
