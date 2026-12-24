@@ -166,13 +166,38 @@ function originAndPath(url: URL): string | null {
   return `${url.origin}${path === '/' ? '' : path}`;
 }
 
+/** Origin used only to see whether a relative CCXT path stays on this host. */
+const CCXT_PATH_ORIGIN = 'https://ccxt.invalid';
+
+/**
+ * Tab, LF, CR and other C0 controls, DEL, backslash, and their percent-encoded forms.
+ * URL parsers drop tab, LF and CR, so `/%09/evil.example` would otherwise become `//evil.example`.
+ */
+function hasUnsafeCcxtBaseChars(text: string): boolean {
+  if (/[\u0000-\u001F\u007F\\]/.test(text)) return true;
+  return /%(?:0[0-9A-Fa-f]|1[0-9A-Fa-f]|7[Ff]|5[Cc])/.test(text);
+}
+
+/** A same-origin path, or null when URL resolution would leave the placeholder origin. */
+function sameOriginCcxtPath(text: string): string | null {
+  const path = (text.startsWith('/') ? text : `/${text}`).replace(/\/+$/, '');
+  if (!path.startsWith('/') || path.startsWith('//')) return null;
+  try {
+    const url = new URL(path, CCXT_PATH_ORIGIN);
+    if (url.origin !== CCXT_PATH_ORIGIN || url.username || url.password) return null;
+  } catch {
+    return null;
+  }
+  return path;
+}
+
 /**
  * A base URL from build-time configuration: an `http` or `https` URL, or a path on this origin.
- * Protocol-relative `//host` values and credentials are rejected.
+ * Protocol-relative `//host` values, credentials, control characters and backslashes are rejected.
  */
 export function normalizeCcxtBase(raw: string): string | null {
   const text = raw.trim();
-  if (!text || text.length > 200) return null;
+  if (!text || text.length > 200 || hasUnsafeCcxtBaseChars(text)) return null;
   if (/^https?:\/\//i.test(text)) {
     try {
       return originAndPath(new URL(text));
@@ -181,8 +206,7 @@ export function normalizeCcxtBase(raw: string): string | null {
     }
   }
   if (text.startsWith('//') || /[:\\?#]/.test(text)) return null;
-  const path = (text.startsWith('/') ? text : `/${text}`).replace(/\/+$/, '');
-  return path.startsWith('/') && !path.startsWith('//') ? path : null;
+  return sameOriginCcxtPath(text);
 }
 
 /**
@@ -192,7 +216,7 @@ export function normalizeCcxtBase(raw: string): string | null {
  */
 export function normalizeCcxtQueryBase(raw: string): string | null {
   const text = raw.trim();
-  if (!text || text.length > 200 || text.startsWith('//')) return null;
+  if (!text || text.length > 200 || text.startsWith('//') || hasUnsafeCcxtBaseChars(text)) return null;
   if (/^https?:\/\//i.test(text)) {
     try {
       const url = new URL(text);

@@ -143,6 +143,31 @@ describe('CCXT HTTP parsing', () => {
     expect(ccxtApiBase('?ccxtApi=javascript:alert(1)', '')).toBe('/api/ccxt');
   });
 
+  it('falls back when ccxtApi hides another origin behind control characters', () => {
+    const env = 'https://env.test/ccxt';
+    const encoded = ['/%09/evil.example', '/%0A/evil.example', '/%0D/evil.example', '/%0a/evil.example', '/%0d/evil.example'];
+    for (const value of encoded) {
+      expect(normalizeCcxtBase(value)).toBeNull();
+      expect(ccxtApiBase(`?ccxtApi=${value}`, env)).toBe(env);
+      expect(ccxtApiBase(`?ccxtApi=${value}`, '')).toBe('/api/ccxt');
+    }
+    const raw = ['/\t/evil.example', '/\n/evil.example', '/\r/evil.example'];
+    for (const value of raw) {
+      expect(normalizeCcxtBase(value)).toBeNull();
+      expect(ccxtApiBase(`?ccxtApi=${encodeURIComponent(value)}`, env)).toBe(env);
+      expect(ccxtApiBase(`?ccxtApi=${value}`, '')).toBe('/api/ccxt');
+    }
+    expect(normalizeCcxtBase('/\\evil.example')).toBeNull();
+    expect(normalizeCcxtBase('/%5Cevil.example')).toBeNull();
+    expect(ccxtApiBase('?ccxtApi=/\\evil.example', '')).toBe('/api/ccxt');
+    expect(ccxtApiBase('?ccxtApi=//evil.example/ccxt', '')).toBe('/api/ccxt');
+    expect(normalizeCcxtBase('/api/ccxt')).toBe('/api/ccxt');
+    expect(normalizeCcxtBase('api/ccxt')).toBe('/api/ccxt');
+    expect(normalizeCcxtBase('/custom/api/')).toBe('/custom/api');
+    expect(ccxtApiBase('?ccxtApi=/custom/api/', env)).toBe('/custom/api');
+    expect(ccxtApiBase('?ccxtApi=api/ccxt', '')).toBe('/api/ccxt');
+  });
+
   it('classifies error bodies, including a 200 that still reports an error', () => {
     expect(classifyCcxt(429, { error: 'slow down' }, 'Blofin')?.kind).toBe('rate');
     expect(classifyCcxt(404, {}, 'Blofin')).toMatchObject({ kind: 'not-found' });

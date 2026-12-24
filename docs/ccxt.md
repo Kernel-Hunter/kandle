@@ -21,7 +21,7 @@ The default is an absolute path. A subpath build (`BASE_PATH=/kandle/`) still re
 - A path on this origin, such as `/api/ccxt` or `/custom/api`. A value without a leading slash is treated as one (`api/ccxt` becomes `/api/ccxt`).
 - An `http` or `https` URL whose host is `localhost`, `127.0.0.1` or `[::1]`, for example `http://127.0.0.1:8788/api/ccxt`.
 
-Anything else in the query is ignored, including a protocol-relative `//host` and an external `https://` URL. A shared chart must not be able to send the browser at an untrusted server. Put a remote backend in `VITE_CCXT_API_BASE` when you build. A value with a user or password is ignored in both places.
+Anything else in the query is ignored, including a protocol-relative `//host` and an external `https://` URL. A path that contains a tab, newline, carriage return or other control character is ignored, because URL parsers drop those characters and the request could leave this origin. A shared chart must not be able to send the browser at an untrusted server. Put a remote backend in `VITE_CCXT_API_BASE` when you build. A value with a user or password is ignored in both places.
 
 ## HTTP contract
 
