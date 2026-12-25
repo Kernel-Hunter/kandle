@@ -27,7 +27,7 @@ interface Overlay {
   id: string;
   name: string;
   points: Array<{ timestamp: number; value: number }>;
-  extendData?: { text?: string };
+  extendData?: { text?: string; style?: { align?: string; tps?: Array<{ price: number; label?: string }>; targetLabel?: string } };
   currentStep: number;
 }
 
@@ -95,9 +95,10 @@ function setup(overrides: Partial<HostEnv> = {}) {
     fetchCandles: vi.fn(async (_s, _sym, _tf, { before }) =>
       Array.from({ length: 10 }, (_, i) => ({ time: (before ?? T0) - (10 - i) * H, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 })),
     ),
-    draw: vi.fn((name, points, text) => {
+    draw: vi.fn((name, points, text, style) => {
       const id = `ov${++n}`;
-      main.overlays.push({ id, name, points, currentStep: -1, ...(text ? { extendData: { text } } : {}) });
+      const extendData = { ...(text ? { text } : {}), ...(style ? { style } : {}) };
+      main.overlays.push({ id, name, points, currentStep: -1, ...(text || style ? { extendData } : {}) });
       return id;
     }),
     removeDrawing: (id) => {
@@ -245,6 +246,30 @@ describe('bridge handlers', () => {
     await expect(call(handlers, 'draw', { type: 'spiral', points: [{ price: 1 }] })).rejects.toThrow(/Unknown drawing type/);
     await expect(call(handlers, 'draw', { type: 'text', points: [{ time: T0, price: 1 }] })).rejects.toThrow(/need text/);
     expect(line.id).toBe('ov1');
+  });
+
+  it('draws a position box with its style and keeps the style on the chart', async () => {
+    const { handlers, env } = setup();
+    const style = { align: 'auto' as const, tps: [{ price: 130, label: 'TP1' }], targetLabel: 'TP2' };
+    const drawn = await call(handlers, 'draw', {
+      type: 'long_position',
+      points: [
+        { time: T0, price: 120 },
+        { time: T0 + 10 * H, price: 140 },
+        { time: T0 + 10 * H, price: 110 },
+      ],
+      text: 'LONG',
+      style,
+    });
+    expect(env.draw).toHaveBeenLastCalledWith('longPosition', [
+      { timestamp: T0, value: 120 },
+      { timestamp: T0 + 10 * H, value: 140 },
+      { timestamp: T0 + 10 * H, value: 110 },
+    ], 'LONG', style);
+    expect(drawn).toMatchObject({ type: 'long_position', text: 'LONG', style });
+    const state = await call(handlers, 'get_chart_state');
+    expect(state.drawings[0].style).toEqual(style);
+    await expect(call(handlers, 'draw', { type: 'short_position', points: [{ time: T0, price: 1 }, { time: T0 + H, price: 2 }] })).rejects.toThrow(/needs 3 points/);
   });
 
   it('gives the agent only a little drawing text, marked as untrusted', async () => {

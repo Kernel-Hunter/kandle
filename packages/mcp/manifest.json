@@ -70,7 +70,7 @@
     },
     {
       "name": "draw",
-      "description": "Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point) or price_range. Returns the drawing id."
+      "description": "Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point), price_range, long_position or short_position. style sets colour (c), fill (fc), line style (ls: solid, dashed, dotted), label side (align or side: left, right, auto) and label offsets (ox, oy). A rectangle with fc is a shaded zone and text is its label. A long or short position takes entry, final target and stop: a green zone to the target, a red zone to the stop, dashed intermediate tps, and a summary of the full-target R:R. Returns the drawing id."
     },
     {
       "name": "remove_drawing",

@@ -1,4 +1,5 @@
 import { APP } from '../config';
+import { sanitizeStyle, type DrawingStyle } from '../chart/drawingStyle';
 import { isTimeframeId, type TimeframeId } from '../data/timeframes';
 import { isChartType, isPriceScale, type ChartType, type PriceScale } from '../chart/chartStyle';
 import { sanitizeScripts, type ScriptRecord } from '../script/persist';
@@ -22,6 +23,8 @@ export interface DrawingRecord {
   name: string;
   points: DrawingPoint[];
   text?: string;
+  /** Colour, dash, label placement and position-box targets. Absent on drawings made before styles. */
+  style?: DrawingStyle;
 }
 
 export interface Layout {
@@ -112,6 +115,8 @@ export function sanitizeDrawings(raw: unknown): DrawingRecord[] {
     if (points.length === 0) continue;
     const record: DrawingRecord = { name: r.name, points };
     if (typeof r.text === 'string') record.text = r.text;
+    const style = sanitizeStyle(r.style);
+    if (style) record.style = style;
     out.push(record);
   }
   return out;

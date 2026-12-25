@@ -14,7 +14,9 @@ import { getIndicatorDef, registerCustomIndicators } from '../chart/indicators';
 import { createDataLoader } from '../chart/loader';
 import { CompareController } from '../compare/controller';
 import { SeriesFeeds } from '../data/feeds';
+import { cappedMargin, drawingExtend, drawingPriceLevels, fitPriceRange, rightMargin } from '../chart/drawingStyle';
 import { registerCustomOverlays } from '../chart/overlays';
+import { ensureZoneFills } from '../chart/zoneFill';
 import { displayName } from '../data/search';
 import { findSource, getSource } from '../data/sources';
 import { getTimeframe } from '../data/timeframes';
@@ -91,7 +93,12 @@ async function mountPane(cell: HTMLElement, spec: EmbedPane, hooks: PaneHooks): 
   };
   setTheme(hooks.theme);
   applyPriceScale(chart, spec.style.scale);
-  chart.setOffsetRightDistance(compact ? 24 : 60);
+  ensureZoneFills(chart);
+  chart.setOffsetRightDistance(cappedMargin(rightMargin(spec.drawings, 'embed'), cell.clientWidth));
+  const levels = drawingPriceLevels(spec.drawings);
+  if (levels.length > 0) {
+    chart.overrideYAxis({ paneId: CANDLE_PANE, createRange: ({ defaultRange }) => fitPriceRange(defaultRange, levels) });
+  }
 
   const meta = await lookupMeta(spec);
   chart.setSymbol({ ticker: spec.symbol, pricePrecision: meta?.pricePrecision ?? 2, volumePrecision: meta?.volumePrecision ?? 4 });
@@ -120,7 +127,7 @@ async function mountPane(cell: HTMLElement, spec: EmbedPane, hooks: PaneHooks): 
     }).restore(compare);
   }
   if (spec.drawings.length > 0) {
-    chart.createOverlay(spec.drawings.map((d) => ({ name: d.name, groupId: 'drawings', points: d.points, extendData: d.text ? { text: d.text } : undefined, lock: true })));
+    chart.createOverlay(spec.drawings.map((d) => ({ name: d.name, groupId: 'drawings', points: d.points, extendData: drawingExtend(d.text, d.style), lock: true })));
   }
 
   const loader = new SwitchingLoader(

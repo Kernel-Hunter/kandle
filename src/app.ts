@@ -3,7 +3,9 @@ import { init, type Chart, type DeepPartial, type Overlay, type OverlayEvent, ty
 import { APP } from './config';
 import { createDataLoader } from './chart/loader';
 import { getIndicatorDef, registerCustomIndicators } from './chart/indicators';
+import { chartFontPatch, drawingExtend, readExtend, rightMargin } from './chart/drawingStyle';
 import { DRAWING_TOOLS, registerCustomOverlays } from './chart/overlays';
+import { ensureZoneFills } from './chart/zoneFill';
 import { CHART_TYPE_LABELS, nextChartType, parseChartStyleChange, type ChartStyle } from './chart/chartStyle';
 import { applyChartType, applyPriceScale, registerChartTypes } from './chart/chartStyleRender';
 import { compactLegend, NARROW_CHART } from './chart/compactLegend';
@@ -53,6 +55,8 @@ export function chartStyles(theme: Theme): DeepPartial<Styles> {
   const grid = dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
   const text = dark ? '#8a929e' : '#5f6873';
   const axisLine = dark ? '#262b33' : '#e3e6eb';
+  const font = chartFontPatch();
+  const legend = compactLegend(narrow).indicator?.tooltip;
   return {
     grid: { horizontal: { color: grid }, vertical: { color: grid } },
     candle: {
@@ -67,12 +71,25 @@ export function chartStyles(theme: Theme): DeepPartial<Styles> {
         downWickColor: DOWN,
         noChangeWickColor: text,
       },
-      priceMark: { last: { upColor: UP, downColor: DOWN } },
+      priceMark: {
+        high: font.candle.priceMark.high,
+        low: font.candle.priceMark.low,
+        last: { upColor: UP, downColor: DOWN, text: font.candle.priceMark.last.text },
+      },
+      tooltip: font.candle.tooltip,
     },
-    xAxis: { axisLine: { color: axisLine }, tickText: { color: text }, tickLine: { color: axisLine } },
-    yAxis: { axisLine: { color: axisLine }, tickText: { color: text }, tickLine: { color: axisLine } },
+    indicator: {
+      ...font.indicator,
+      tooltip: {
+        title: { ...font.indicator.tooltip.title, ...legend?.title },
+        legend: { ...font.indicator.tooltip.legend, ...legend?.legend },
+      },
+    },
+    xAxis: { axisLine: { color: axisLine }, tickText: { color: text, ...font.xAxis.tickText }, tickLine: { color: axisLine } },
+    yAxis: { axisLine: { color: axisLine }, tickText: { color: text, ...font.yAxis.tickText }, tickLine: { color: axisLine } },
     separator: { color: axisLine },
-    ...compactLegend(narrow),
+    crosshair: font.crosshair,
+    overlay: font.overlay,
   };
 }
 
@@ -188,6 +205,7 @@ export class App {
     if (!chart) throw new Error('Chart failed to initialise');
     this.chart = chart;
     this.chart.setStyles(chartStyles(this.layout.theme));
+    ensureZoneFills(this.chart);
     this.chart.setOffsetRightDistance(60);
     applyChartType(this.chart, this.chartStyle().type);
     applyPriceScale(this.chart, this.chartStyle().scale);
@@ -527,19 +545,52 @@ export class App {
 
   startTool(overlayName: string): void {
     this.cancelTool();
+    const position = overlayName === 'longPosition' || overlayName === 'shortPosition';
+    // Widen the margin before the first click, so placing the box does not scroll the chart.
+    this.activeTool = overlayName;
+    if (position) this.chart.setOffsetRightDistance(this.chartMargin());
     const id = this.chart.createOverlay({
       name: overlayName,
       groupId: DRAWINGS_GROUP,
       mode: this.magnet ? 'weak_magnet' : 'normal',
+      // Bar length and the visible price window size a new position. Neither is saved.
+      ...(position ? { extendData: this.positionDraft() } : {}),
       ...this.overlayHandlers(),
     });
     if (typeof id !== 'string') {
+      this.activeTool = null;
+      this.chart.setOffsetRightDistance(this.chartMargin());
       this.toast(`Drawing tool ${overlayName} is not available`, 'error');
       return;
     }
     this.pendingDrawing = id;
-    this.activeTool = overlayName;
     this.updateDrawbar();
+  }
+
+  /** Prices on screen, so a new position box fits in the pane. */
+  private positionDraft(): { barMs: number; low?: number; high?: number } {
+    const draft: { barMs: number; low?: number; high?: number } = { barMs: getTimeframe(this.layout.timeframe)?.ms ?? 60_000 };
+    const list = this.chart.getDataList();
+    const vis = this.chart.getVisibleRange();
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = Math.max(0, Math.floor(vis.from)); i < Math.min(list.length, Math.ceil(vis.to)); i++) {
+      const bar = list[i];
+      if (!bar) continue;
+      low = Math.min(low, bar.low);
+      high = Math.max(high, bar.high);
+    }
+    if (high > low) {
+      draft.low = low;
+      draft.high = high;
+    }
+    return draft;
+  }
+
+  private chartMargin(): number {
+    const margin = rightMargin(this.chart ? this.serializeDrawings() : [], 'app');
+    if (this.activeTool === 'longPosition' || this.activeTool === 'shortPosition') return Math.max(margin, rightMargin([{ name: this.activeTool }], 'app'));
+    return margin;
   }
 
   cancelTool(): void {
@@ -610,15 +661,18 @@ export class App {
             .filter((p) => typeof p.timestamp === 'number' && typeof p.value === 'number')
             .map((p) => ({ timestamp: p.timestamp as number, value: p.value as number })),
         };
-        const text = (o.extendData as { text?: string } | undefined)?.text;
-        if (text) record.text = text;
+        const ext = readExtend(o.extendData);
+        if (ext.text) record.text = ext.text;
+        if (ext.style) record.style = ext.style;
         return record;
       });
   }
 
   private saveDrawings(): void {
     if (this.restoringDrawings || !this.chart) return;
-    this.store.saveDrawings(this.layout.source, this.layout.symbol, this.serializeDrawings());
+    const records = this.serializeDrawings();
+    this.chart.setOffsetRightDistance(this.chartMargin());
+    this.store.saveDrawings(this.layout.source, this.layout.symbol, records);
   }
 
   private removeAllDrawingsFromChart(): void {
@@ -640,11 +694,12 @@ export class App {
         name: r.name,
         groupId: DRAWINGS_GROUP,
         points: r.points,
-        extendData: r.text ? { text: r.text } : undefined,
+        extendData: drawingExtend(r.text, r.style),
         mode: this.magnet ? ('weak_magnet' as const) : ('normal' as const),
         ...handlers,
       })),
     );
+    this.chart.setOffsetRightDistance(this.chartMargin());
   }
 
   // ---------------------------------------------------------------- theme, price, status
@@ -890,12 +945,12 @@ export class App {
       addIndicator: (name: string, params?: number[]) => this.addIndicator(name, params),
       removeIndicator: (id: string) => this.removeIndicator(id),
       listIndicators: () => this.indicators.map((i) => ({ ...i })),
-      draw: (name: string, points: Array<{ timestamp: number; value: number }>, text?: string) => {
+      draw: (name: string, points: Array<{ timestamp: number; value: number }>, text?: string, style?: DrawingRecord['style']) => {
         const id = this.chart.createOverlay({
           name,
           groupId: DRAWINGS_GROUP,
           points,
-          extendData: text ? { text } : undefined,
+          extendData: drawingExtend(text, style),
           ...this.overlayHandlers(),
         });
         this.saveDrawings();

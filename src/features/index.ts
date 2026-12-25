@@ -24,6 +24,7 @@ import { applyRange, createShareControl, createSharedBanner, makeEmbedLink, make
 import { parseInclude, type ChartSnapshot } from '../share/codec';
 import { parseEmbedOptions } from '../share/embed';
 import type { SharedView } from '../share/view';
+import type { DrawingStyle } from '../chart/drawingStyle';
 import type { DrawingRecord, KeyValueStorage, Theme } from '../store/layout';
 import { h, isTypingTarget } from '../ui/dom';
 import { topModal } from '../ui/modal';
@@ -52,7 +53,7 @@ export interface FeatureApp {
 interface KandleApi {
   getState(): { source: string; symbol: string; timeframe: TimeframeId; theme: Theme; drawings: DrawingRecord[]; scripts?: ScriptRecord[] };
   listIndicators(): ActiveIndicator[];
-  draw(name: string, points: Array<{ timestamp: number; value: number }>, text?: string): string | null | Array<string | null>;
+  draw(name: string, points: Array<{ timestamp: number; value: number }>, text?: string, style?: DrawingStyle): string | null | Array<string | null>;
   runScript?: (code: string, options?: string | { id?: string; inputs?: Record<string, unknown>; strategy?: Record<string, unknown> }) => unknown;
   getBacktest?: (id?: string, trades?: number) => unknown;
   [key: string]: unknown;
@@ -388,8 +389,8 @@ export function createFeatures(deps: FeatureDeps): Features {
         symbols: (source) => loadSymbols(getSource(source), deps.storage),
         searchSymbols: async (source, query) => (await getSource(source).search?.(query)) ?? [],
         fetchCandles: (source, symbol, timeframe, options) => getSource(source).fetchCandles(symbol, timeframe, options),
-        draw: (overlay, points, text) => {
-          const id = api().draw(overlay, points, text);
+        draw: (overlay, points, text, style) => {
+          const id = style ? api().draw(overlay, points, text, style) : api().draw(overlay, points, text);
           return typeof id === 'string' ? id : null;
         },
         removeDrawing: (id) => {
